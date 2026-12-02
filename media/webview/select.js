@@ -6,6 +6,7 @@
     check: '<svg class="ks-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.4l3 3 6-6.4"/></svg>',
   };
   const openMenus = new Set();
+  let nextId = 0;
 
   function h(tag, className, text) {
     const node = document.createElement(tag);
@@ -45,7 +46,7 @@
     const root = h('div', 'ks-select' + (options.compact ? ' ks-compact' : ''));
     const trigger = h('button', 'ks-trigger');
     trigger.type = 'button';
-    trigger.id = options.id || '';
+    trigger.id = options.id || `ks-select-${++nextId}`;
     trigger.setAttribute('aria-haspopup', 'listbox');
     trigger.setAttribute('aria-expanded', 'false');
     if (options.ariaLabel) trigger.setAttribute('aria-label', options.ariaLabel);
