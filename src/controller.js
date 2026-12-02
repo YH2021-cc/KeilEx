@@ -135,7 +135,9 @@ class Controller {
     const stored = this.context.workspaceState.get('keilStudio.activeProject');
     try {
       if (stored && fs.existsSync(stored) && /\.uvprojx$/i.test(stored)) {
-        if (await this.openFolderForProjectIfNeeded(stored)) return;
+        if (this.config.get('autoOpenProjectFolder', true)) {
+          await this.ensureProjectFolder(this.projectWorkspaceRoot(path.dirname(stored)));
+        }
         await this.loadProject(vscode.Uri.file(stored));
         return;
       }
@@ -153,24 +155,33 @@ class Controller {
                 this.t('openProjectFolderHint', path.dirname(found)),
                 this.t('openProjectFolder'),
               );
-              if (action) await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(path.dirname(found)), true);
+              if (action) {
+                await this.ensureProjectFolder(this.projectWorkspaceRoot(path.dirname(found)));
+                await this.loadProject(vscode.Uri.file(found));
+              }
             }
             return;
           }
-          if (await this.openFolderForProjectIfNeeded(found)) return;
+          if (this.config.get('autoOpenProjectFolder', true)) {
+            await this.ensureProjectFolder(this.projectWorkspaceRoot(path.dirname(found)));
+          }
           await this.loadProject(vscode.Uri.file(found));
           return;
         }
       }
       if (files.length === 1) {
-        if (await this.openFolderForProjectIfNeeded(files[0].fsPath)) return;
+        if (this.config.get('autoOpenProjectFolder', true)) {
+          await this.ensureProjectFolder(this.projectWorkspaceRoot(path.dirname(files[0].fsPath)));
+        }
         await this.loadProject(files[0]);
         return;
       }
       if (active) {
         const nearest = this.nearestProject(active, files);
         if (nearest) {
-          if (await this.openFolderForProjectIfNeeded(nearest)) return;
+          if (this.config.get('autoOpenProjectFolder', true)) {
+            await this.ensureProjectFolder(this.projectWorkspaceRoot(path.dirname(nearest)));
+          }
           await this.loadProject(vscode.Uri.file(nearest));
           return;
         }
@@ -181,7 +192,9 @@ class Controller {
           const name = path.basename(folder.uri.fsPath).toLowerCase();
           const exact = files.find((uri) => path.basename(uri.fsPath, '.uvprojx').toLowerCase() === name);
           if (exact) {
-            if (await this.openFolderForProjectIfNeeded(exact.fsPath)) return;
+            if (this.config.get('autoOpenProjectFolder', true)) {
+              await this.ensureProjectFolder(this.projectWorkspaceRoot(path.dirname(exact.fsPath)));
+            }
             await this.loadProject(exact);
             return;
           }
@@ -288,10 +301,8 @@ class Controller {
       return;
     }
     const projectRoot = this.projectWorkspaceRoot(path.dirname(found));
-    const folders = vscode.workspace.workspaceFolders || [];
-    if (this.config.get('autoOpenProjectFolder', true) && folders.length && !this.isProjectFolderOpen(projectRoot)) {
-      await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(projectRoot), false);
-      return;
+    if (this.config.get('autoOpenProjectFolder', true)) {
+      await this.ensureProjectFolder(projectRoot);
     }
     await this.loadProject(vscode.Uri.file(found));
   }
@@ -357,9 +368,8 @@ class Controller {
   async openProjectUri(uri) {
     const projectDir = path.dirname(uri.fsPath);
     const projectRoot = this.projectWorkspaceRoot(projectDir);
-    if (this.config.get('autoOpenProjectFolder', true) && !this.isProjectFolderOpen(projectRoot)) {
-      await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(projectRoot), false);
-      return;
+    if (this.config.get('autoOpenProjectFolder', true)) {
+      await this.ensureProjectFolder(projectRoot);
     }
     await this.loadProject(uri);
   }
@@ -371,6 +381,21 @@ class Controller {
     });
   }
 
+  async ensureProjectFolder(projectRoot) {
+    if (this.isProjectFolderOpen(projectRoot)) return false;
+    const folders = vscode.workspace.workspaceFolders || [];
+    const entry = { uri: vscode.Uri.file(projectRoot), name: path.basename(projectRoot) };
+    let ok = false;
+    if (typeof vscode.workspace.updateWorkspaceFolders === 'function') {
+      if (!folders.length) ok = vscode.workspace.updateWorkspaceFolders(0, 0, entry);
+      else if (folders.length === 1) ok = vscode.workspace.updateWorkspaceFolders(0, 1, entry);
+      else ok = vscode.workspace.updateWorkspaceFolders(folders.length, 0, entry);
+    }
+    if (ok) this.output.appendLine(`[KeilEx] 已打开工程文件夹：${projectRoot}`);
+    else this.output.appendLine(`[KeilEx] 无法切换工程文件夹：${projectRoot}`);
+    return ok;
+  }
+
   projectWorkspaceRoot(projectDir) {
     const dir = path.resolve(projectDir);
     if (/^(mdk-arm|mdk|mdk5|arm)$/i.test(path.basename(dir))) {
@@ -380,16 +405,6 @@ class Controller {
       }
     }
     return dir;
-  }
-
-  async openFolderForProjectIfNeeded(projectFile) {
-    if (!this.config.get('autoOpenProjectFolder', true)) return false;
-    const folders = vscode.workspace.workspaceFolders || [];
-    if (!folders.length) return false;
-    const projectRoot = this.projectWorkspaceRoot(path.dirname(projectFile));
-    if (this.isProjectFolderOpen(projectRoot)) return false;
-    await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(projectRoot), false);
-    return true;
   }
 
   async ensureUv4() {
