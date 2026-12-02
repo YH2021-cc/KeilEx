@@ -188,6 +188,8 @@ const STRINGS = {
     buildLog: '构建日志',
     target: '目标',
     applyBeforeLanguage: '请先应用或取消当前修改，再切换语言。',
+    applyBeforeSwitch: '请先应用或取消当前修改，再切换目标或工程。',
+    applyBeforeBuild: '请先应用或取消目标选项/项目项的修改，再编译或下载。',
   },
   en: {
     extensionName: 'KeilEx',
@@ -374,6 +376,8 @@ const STRINGS = {
     buildLog: 'Build log',
     target: 'Target',
     applyBeforeLanguage: 'Apply or cancel your changes before switching language.',
+    applyBeforeSwitch: 'Apply or cancel your changes before switching targets or projects.',
+    applyBeforeBuild: 'Apply or cancel your option/item changes before building or downloading.',
   },
 };
 

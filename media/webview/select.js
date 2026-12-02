@@ -64,7 +64,10 @@
 
     const menu = h('div', 'ks-menu');
     menu.setAttribute('role', 'listbox');
-    if (trigger.id) menu.id = trigger.id + '-menu';
+    if (trigger.id) {
+      menu.id = trigger.id + '-menu';
+      trigger.setAttribute('aria-controls', menu.id);
+    }
 
     function normalize(list) {
       return (list || []).map((item) => {
@@ -313,6 +316,7 @@
     });
     trigger.addEventListener('keydown', onKeyDown);
     window.addEventListener('resize', () => { if (item.open) positionMenu(); });
+    window.addEventListener('blur', () => { if (item.open) closeMenu(item, false); });
     document.addEventListener('click', (event) => {
       if (item.open && !root.contains(event.target) && !menu.contains(event.target)) closeMenu(item, false);
     });

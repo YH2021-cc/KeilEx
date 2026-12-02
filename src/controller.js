@@ -300,6 +300,10 @@ class Controller {
     if (this.project && path.resolve(this.project.projPath).toLowerCase() === path.resolve(found).toLowerCase()) {
       return;
     }
+    if (this.hasPendingEdits()) {
+      vscode.window.showInformationMessage(this.t('applyBeforeSwitch'));
+      return;
+    }
     const projectRoot = this.projectWorkspaceRoot(path.dirname(found));
     if (this.config.get('autoOpenProjectFolder', true)) {
       await this.ensureProjectFolder(projectRoot);
@@ -312,6 +316,11 @@ class Controller {
     const filePath = typeof uri === 'string' ? uri : uri.fsPath;
     if (!/\.uvprojx$/i.test(filePath)) {
       throw new Error('首版只支持 .uvprojx（MDK-ARM）');
+    }
+    const sameProject = this.project && path.resolve(this.project.projPath).toLowerCase() === path.resolve(filePath).toLowerCase();
+    if (!sameProject && this.hasPendingEdits()) {
+      vscode.window.showInformationMessage(this.t('applyBeforeSwitch'));
+      return;
     }
     const project = await KeilProject.load(filePath);
     if (!project.targets.length) throw new Error('工程中没有 Target');
@@ -366,6 +375,12 @@ class Controller {
   }
 
   async openProjectUri(uri) {
+    const filePath = path.resolve(uri.fsPath);
+    if (this.project && path.resolve(this.project.projPath).toLowerCase() === filePath.toLowerCase()) return;
+    if (this.hasPendingEdits()) {
+      vscode.window.showInformationMessage(this.t('applyBeforeSwitch'));
+      return;
+    }
     const projectDir = path.dirname(uri.fsPath);
     const projectRoot = this.projectWorkspaceRoot(projectDir);
     if (this.config.get('autoOpenProjectFolder', true)) {
@@ -379,6 +394,13 @@ class Controller {
     return (vscode.workspace.workspaceFolders || []).some((folder) => {
       return path.resolve(folder.uri.fsPath).toLowerCase() === target;
     });
+  }
+
+  hasPendingEdits() {
+    return !!(
+      (OptionsPanel.current && OptionsPanel.current.isDirty())
+      || (ItemsPanel.current && ItemsPanel.current.isModified())
+    );
   }
 
   async ensureProjectFolder(projectRoot) {
@@ -421,6 +443,10 @@ class Controller {
   async build(mode, arg) {
     if (this.building) {
       vscode.window.showInformationMessage(this.t('buildBusy'));
+      return null;
+    }
+    if ((OptionsPanel.current && OptionsPanel.current.isDirty()) || (ItemsPanel.current && ItemsPanel.current.isModified())) {
+      vscode.window.showInformationMessage(this.t('applyBeforeBuild'));
       return null;
     }
     const project = await this.ensureProject();
@@ -560,6 +586,11 @@ class Controller {
       vscode.window.showInformationMessage(this.t('buildBusy'));
       return;
     }
+    if ((OptionsPanel.current && OptionsPanel.current.isDirty()) || (ItemsPanel.current && ItemsPanel.current.isModified())) {
+      vscode.window.showInformationMessage(this.t('applyBeforeSwitch'));
+      this.sidebar.refresh(this.getSidebarData());
+      return;
+    }
     const project = await this.ensureProject();
     if (!project) return;
     let targetName = arg && arg.kind === 'target' && arg.target ? arg.target.name : '';
@@ -585,6 +616,7 @@ class Controller {
       if (this.keilRunning) this.output.appendLine(`[KeilEx] ${this.t('savedReloadHint')}`);
     } catch (err) {
       this.showError(this.t('targetSwitchFailed', err && err.message ? err.message : err));
+      this.sidebar.refresh(this.getSidebarData());
     }
   }
 
@@ -592,6 +624,10 @@ class Controller {
     const project = await this.ensureProject();
     if (!project) return;
     if (arg && arg.kind === 'target' && arg.target && arg.target.name !== project.getCurrentTargetName()) {
+      if ((OptionsPanel.current && OptionsPanel.current.isDirty()) || (ItemsPanel.current && ItemsPanel.current.isModified())) {
+        vscode.window.showInformationMessage(this.t('applyBeforeSwitch'));
+        return;
+      }
       try {
         project.setCurrentTarget(arg.target.name);
         await project.saveOptions();
@@ -612,6 +648,10 @@ class Controller {
   }
 
   async createPairFiles(targetName, groupName) {
+    if ((OptionsPanel.current && OptionsPanel.current.isDirty()) || (ItemsPanel.current && ItemsPanel.current.isModified())) {
+      vscode.window.showInformationMessage(this.t('applyBeforeSwitch'));
+      return;
+    }
     const project = await this.ensureProject();
     if (!project) return;
     const target = project.getTarget(targetName || project.getCurrentTargetName());
@@ -691,6 +731,10 @@ class Controller {
   async refresh() {
     if (!this.project) {
       await this.autoDetect();
+      return;
+    }
+    if ((OptionsPanel.current && OptionsPanel.current.isDirty()) || (ItemsPanel.current && ItemsPanel.current.isModified())) {
+      vscode.window.showInformationMessage(this.t('applyBeforeSwitch'));
       return;
     }
     try {
@@ -778,6 +822,10 @@ class Controller {
   async closeProject() {
     if (this.building) {
       vscode.window.showInformationMessage(this.t('buildBusy'));
+      return;
+    }
+    if ((OptionsPanel.current && OptionsPanel.current.isDirty()) || (ItemsPanel.current && ItemsPanel.current.isModified())) {
+      vscode.window.showInformationMessage(this.t('applyBeforeSwitch'));
       return;
     }
     this.disposeWatchers();
