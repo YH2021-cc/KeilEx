@@ -22,6 +22,7 @@
     item.trigger.removeAttribute('aria-activedescendant');
     if (item.menu.parentNode) item.menu.parentNode.removeChild(item.menu);
     if (typeof item.onOutside === 'function') document.removeEventListener('mousedown', item.onOutside, true);
+    if (typeof item.onScroll === 'function') document.removeEventListener('scroll', item.onScroll, true);
     openMenus.delete(item);
     if (focusTrigger) item.trigger.focus();
   }
@@ -142,14 +143,18 @@
     function positionMenu() {
       if (!item.open) return;
       const rect = trigger.getBoundingClientRect();
-      menu.style.width = Math.max(160, rect.width) + 'px';
-      menu.style.left = Math.max(6, Math.min(rect.left, window.innerWidth - Math.max(160, rect.width) - 6)) + 'px';
-      menu.style.maxHeight = Math.max(120, Math.min(260, window.innerHeight - 24)) + 'px';
-      const menuHeight = Math.min(menu.scrollHeight || 0, Math.max(120, Math.min(260, window.innerHeight - 24)));
-      if (rect.bottom + menuHeight + 14 > window.innerHeight && rect.top > menuHeight + 14) {
-        menu.style.top = (rect.top - menuHeight - 6) + 'px';
+      const width = Math.max(160, Math.min(rect.width, window.innerWidth - 12));
+      menu.style.width = width + 'px';
+      menu.style.left = Math.max(6, Math.min(rect.left, window.innerWidth - width - 6)) + 'px';
+      const spaceBelow = window.innerHeight - rect.bottom - 8;
+      const spaceAbove = rect.top - 8;
+      const maxHeight = Math.max(120, Math.min(280, Math.max(spaceBelow, spaceAbove)));
+      menu.style.maxHeight = maxHeight + 'px';
+      const menuHeight = Math.min(menu.scrollHeight || 0, maxHeight);
+      if (spaceBelow < menuHeight && spaceAbove > spaceBelow) {
+        menu.style.top = Math.max(6, rect.top - menuHeight - 6) + 'px';
       } else {
-        menu.style.top = (rect.bottom + 6) + 'px';
+        menu.style.top = Math.max(6, rect.bottom + 6) + 'px';
       }
     }
 
@@ -177,14 +182,24 @@
       setActive(activeIndex, true);
       positionMenu();
       item.onOutside = onOutside;
+      item.onScroll = onScroll;
       setTimeout(() => {
-        if (item.open) document.addEventListener('mousedown', onOutside, true);
+        if (item.open) {
+          document.addEventListener('mousedown', onOutside, true);
+          document.addEventListener('scroll', onScroll, true);
+        }
       }, 0);
     }
 
     function onOutside(event) {
       if (!item.open) return;
       if (root.contains(event.target) || menu.contains(event.target)) return;
+      closeMenu(item, false);
+    }
+
+    function onScroll(event) {
+      if (!item.open) return;
+      if (menu.contains(event.target)) return;
       closeMenu(item, false);
     }
 
@@ -228,6 +243,12 @@
         let next = activeIndex + (key === 'ArrowDown' ? 1 : -1);
         while (next >= 0 && next < items.length && items[next].disabled) next += key === 'ArrowDown' ? 1 : -1;
         if (next >= 0 && next < items.length) setActive(next, true);
+        return;
+      }
+      if (key === 'PageDown' || key === 'PageUp') {
+        event.preventDefault();
+        const next = Math.max(0, Math.min(items.length - 1, activeIndex + (key === 'PageDown' ? 10 : -10)));
+        setActive(next, true);
         return;
       }
       if (key === 'Home' || key === 'End') {

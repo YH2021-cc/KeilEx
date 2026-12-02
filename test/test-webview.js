@@ -35,10 +35,15 @@ async function main() {
     await page.goto(optionsUrl, { waitUntil: 'load' });
     await page.waitForSelector('.tab');
     assert.strictEqual(await page.$$eval('.tab', (els) => els.length), 10, '10 option tabs');
+    assert.strictEqual(await page.$$eval('select', (els) => els.length), 0, 'no native selects');
     assert.strictEqual(await page.$eval('.tab.active', (el) => el.dataset.tab), 'target', 'target tab active');
     assert((await page.$$eval('.row, .check', (els) => els.length)) > 0, 'fields rendered');
     const compilerText = await page.$eval('#compilerSelect', (el) => el.textContent);
     assert(compilerText.includes('ARMCC'), 'ARM compiler choices');
+    await page.click('#compilerSelect');
+    assert.strictEqual(await page.$$eval('.ks-menu.open .ks-option', (els) => els.length), 2, 'compiler menu opens');
+    await page.click('.ks-menu.open .ks-option:nth-child(2)');
+    assert((await page.$eval('#compilerSelect .ks-value', (el) => el.textContent)).includes('ARMCLANG'), 'compiler selected');
     await page.click('.xml-btn');
     assert.strictEqual(await page.$eval('#rawOverlay', (el) => el.classList.contains('show')), true, 'raw XML modal');
     await page.click('.raw-title .x');
@@ -56,6 +61,8 @@ async function main() {
     await page.click('.panel[data-tab="debug"] .btn');
     assert.strictEqual(await page.$eval('.debug-overlay', (el) => el.classList.contains('show')), true, 'debug settings dialog');
     assert.strictEqual(await page.$$eval('.debug-tab', (els) => els.length), 4, 'debug tabs');
+    assert.strictEqual(await page.$$eval('.debug-overlay .ks-select', (els) => els.length), 4, 'debug custom dropdowns');
+    assert.strictEqual(await page.$$eval('.debug-overlay select', (els) => els.length), 0, 'debug has no native selects');
     await page.click('.debug-tab[data-tab="flash"]');
     assert(await page.$('.flash-table'), 'flash algorithm table');
     await page.click('.debug-foot button.primary');
@@ -73,6 +80,7 @@ async function main() {
     const apply = messages.find((m) => m.type === 'apply');
     assert(apply, 'apply message');
     assert(apply.values && apply.values.cDefine === 'A,B,C', 'apply values');
+    assert(apply.values && String(apply.values.compiler).includes('ARMCLANG'), 'compiler apply value');
     console.log('PASS options webview');
 
     await page.goto(itemsUrl, { waitUntil: 'load' });
@@ -107,6 +115,12 @@ async function main() {
     await page.waitForSelector('.project-card');
     assert.strictEqual(await page.$$eval('.abtn', (els) => els.length), 3, '3 sidebar actions');
     assert.strictEqual(await page.$$eval('.sbtn', (els) => els.length), 3, '3 sidebar subactions');
+    assert.strictEqual(await page.$$eval('select', (els) => els.length), 0, 'no native sidebar selects');
+    assert.strictEqual(await page.$$eval('.target-select .ks-select', (els) => els.length), 1, 'custom target select');
+    await page.click('.target-select .ks-trigger');
+    assert.strictEqual(await page.$$eval('.ks-menu.open .ks-option', (els) => els.length), 1, 'target menu opens');
+    await page.keyboard.press('Escape');
+    assert.strictEqual(await page.$$eval('.ks-menu.open', (els) => els.length), 0, 'target menu closes on escape');
     assert((await page.$eval('.tree', (el) => el.textContent)).includes('Template'), 'tree target');
     await page.evaluate(() => { window.__messages = []; });
     await page.click('.abtn');

@@ -580,6 +580,7 @@ class Controller {
       this.afterProjectChanged();
       if (OptionsPanel.current) OptionsPanel.current.refreshFromProject();
       if (ItemsPanel.current) ItemsPanel.current.refreshFromProject();
+      this.syncIntelliSense(false).catch(() => {});
       this.toast(this.t('targetSwitched', targetName));
       if (this.keilRunning) this.output.appendLine(`[KeilEx] ${this.t('savedReloadHint')}`);
     } catch (err) {
@@ -595,6 +596,7 @@ class Controller {
         project.setCurrentTarget(arg.target.name);
         await project.saveOptions();
         this.afterProjectChanged();
+        this.syncIntelliSense(false).catch(() => {});
       } catch (err) {
         this.showError(String(err && err.message ? err.message : err));
         return;
@@ -926,11 +928,17 @@ class Controller {
       this.toast(this.t('syncConflict'));
       return;
     }
+    if (OptionsPanel.current && OptionsPanel.current.isDirty()) {
+      // Keep unsaved magic-wand edits when Keil saves the project externally.
+      this.toast(this.t('syncConflict'));
+      return;
+    }
     try {
       await this.project.reload();
       this.updateStatus();
       if (OptionsPanel.current) OptionsPanel.current.refreshFromProject();
       if (ItemsPanel.current) ItemsPanel.current.refreshFromProject();
+      this.syncIntelliSense(false).catch(() => {});
       this.toast(this.t('externalSynced'));
     } catch (err) {
       this.output.appendLine(`[KeilEx] 同步失败：${err && err.message ? err.message : err}`);

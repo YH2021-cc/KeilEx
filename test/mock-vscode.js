@@ -200,6 +200,7 @@ function createMock(projectPath) {
     async showOpenDialog() { return []; },
     async showQuickPick(items) { return items && items[0]; },
     async showInputBox() { return 'Test'; },
+    async showTextDocument() { return {}; },
     activeTextEditor: undefined,
   };
 

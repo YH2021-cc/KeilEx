@@ -88,6 +88,27 @@ async function main() {
   assert(!ItemsPanel.current, 'items panel closed on cancel');
   console.log('PASS controller items');
 
+  const userGroup = controller.project.getGroups('Template').find((g) => g.name === 'User');
+  assert(userGroup && userGroup.files.length, 'User group exists');
+  const userDir = path.dirname(userGroup.files[0].absPath);
+  await controller.createPairFiles('Template', 'User');
+  assert(fs.existsSync(path.join(userDir, 'Test.c')), 'pair c file created');
+  assert(fs.existsSync(path.join(userDir, 'Test.h')), 'pair h file created');
+  assert(fs.readFileSync(path.join(userDir, 'Test.h'), 'utf8').includes('#ifndef TEST_H'), 'header guard');
+  const pairGroup = controller.project.getGroups('Template').find((g) => g.name === 'User');
+  assert(pairGroup.files.some((f) => f.name === 'Test.c'), 'pair added to project');
+  assert(pairGroup.files.some((f) => f.name === 'Test.h'), 'header added to project');
+  console.log('PASS controller create pair');
+
+  const { KeilProject } = require('../src/keil/project');
+  controller.suppressWatcherUntil = 0;
+  const external = await KeilProject.load(projectPath);
+  external.addTarget('ExternalSync', 'Template');
+  await external.saveAll();
+  await controller.handleExternalChange();
+  assert(controller.project.getTargetNames().includes('ExternalSync'), 'external Keil target synced');
+  console.log('PASS controller external sync');
+
   await controller.closeProject();
   assert.strictEqual(controller.project, null, 'project closed');
   controller.dispose();
