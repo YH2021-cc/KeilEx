@@ -136,7 +136,12 @@
       const node = nodes[index];
       if (node) {
         trigger.setAttribute('aria-activedescendant', node.id);
-        if (scroll) node.scrollIntoView({ block: 'nearest' });
+        if (scroll) {
+          const top = node.offsetTop;
+          const bottom = top + node.offsetHeight;
+          if (top < menu.scrollTop) menu.scrollTop = top;
+          else if (bottom > menu.scrollTop + menu.clientHeight) menu.scrollTop = bottom - menu.clientHeight;
+        }
       }
     }
 
