@@ -123,6 +123,13 @@ async function main() {
     assert.strictEqual(await page.$$eval('.ks-menu.open', (els) => els.length), 0, 'target menu closes on escape');
     assert((await page.$eval('.tree', (el) => el.textContent)).includes('Template'), 'tree target');
     await page.evaluate(() => { window.__messages = []; });
+    const groupRow = await page.$('.tree .row.group');
+    await groupRow.click({ button: 'right' });
+    assert.strictEqual(await page.$$eval('.ctx-menu', (els) => els.length), 1, 'group context menu opens');
+    await page.click('.ctx-menu .ctx-item');
+    messages = await page.evaluate(() => window.__messages);
+    assert(messages.some((m) => m.type === 'createPair'), 'context menu requests paired files');
+    await page.evaluate(() => { window.__messages = []; });
     await page.click('.abtn');
     messages = await page.evaluate(() => window.__messages);
     assert(messages.some((m) => m.type === 'build' && m.mode === 'build'), 'sidebar build message');

@@ -205,6 +205,11 @@ function createMock(projectPath) {
   };
 
   const workspace = {
+    workspaceFolders: [],
+    updateWorkspaceFolders(start, deleteCount, ...folders) {
+      this.workspaceFolders.splice(start, deleteCount, ...folders);
+      return true;
+    },
     getConfiguration() { return config; },
     async findFiles() { return [Uri.file(projectPath)]; },
     createFileSystemWatcher() {

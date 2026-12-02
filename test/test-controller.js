@@ -40,6 +40,8 @@ async function main() {
   assert.strictEqual(controller.project.getCurrentTargetName(), 'Template');
   assert(controller.sidebar, 'sidebar provider');
   assert(mock.__state.webviewViews.length === 1, 'one webview view');
+  assert.strictEqual(mock.workspace.workspaceFolders.length, 1, 'project folder opened without reload');
+  assert.strictEqual(path.resolve(mock.workspace.workspaceFolders[0].uri.fsPath), path.resolve(path.dirname(projectPath)), 'correct project folder');
   const provider = mock.__state.webviewViews[0];
   const view = {
     webview: {
