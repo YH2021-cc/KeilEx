@@ -17,7 +17,9 @@ function safeJson(value) {
 }
 
 function pageShell(options) {
-  const { title, css, js, data, nonce, cspSource, language } = options;
+  const { title, css, js, data, nonce, cspSource, language, extensionPath } = options;
+  const selectCss = extensionPath ? readAsset(extensionPath, 'select.css') : '';
+  const selectJs = extensionPath ? readAsset(extensionPath, 'select.js') : '';
   return `<!DOCTYPE html>
 <html lang="${language === 'en' ? 'en' : 'zh-CN'}">
 <head>
@@ -26,12 +28,16 @@ function pageShell(options) {
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${cspSource} 'unsafe-inline'; script-src 'nonce-${nonce}'; font-src ${cspSource};">
 <title>${escapeHtml(title)}</title>
 <style>
+${selectCss}
 ${css}
 </style>
 </head>
 <body>
 <div id="app" class="app"></div>
 <script nonce="${nonce}">window.__KEIL__ = ${safeJson(data)};</script>
+<script nonce="${nonce}">
+${selectJs}
+</script>
 <script nonce="${nonce}">
 ${js}
 </script>
@@ -48,6 +54,7 @@ function optionsHtml({ extensionPath, nonce, cspSource, data }) {
     nonce,
     cspSource,
     language: data.language,
+    extensionPath,
   });
 }
 
@@ -60,6 +67,7 @@ function itemsHtml({ extensionPath, nonce, cspSource, data }) {
     nonce,
     cspSource,
     language: data.language,
+    extensionPath,
   });
 }
 
@@ -72,6 +80,7 @@ function sidebarHtml({ extensionPath, nonce, cspSource, data }) {
     nonce,
     cspSource,
     language: data.language,
+    extensionPath,
   });
 }
 

@@ -126,21 +126,24 @@
     cap.appendChild(h('span', null, state.data.language === 'en' ? 'CURRENT TARGET' : '当前目标'));
     cap.appendChild(h('b', null, `${(data.targets || []).length} ${data.language === 'en' ? 'targets' : '个目标'}`));
     box.appendChild(cap);
-    const wrap = h('div', 'target-select');
-    wrap.appendChild(svg(icons.target));
-    const select = document.createElement('select');
-    (data.targets || []).forEach(function (target) {
-      const option = document.createElement('option');
-      option.value = target.name;
-      option.textContent = target.name;
-      option.selected = target.isCurrent;
-      select.appendChild(option);
+    const wrap = h('div', 'target-select ks-field');
+    const targetIcon = svg(icons.target).outerHTML;
+    window.KeilSelect.create(wrap, {
+      value: data.targetName || (data.targets.find(function (t) { return t.isCurrent; }) || {}).name || '',
+      icon: targetIcon,
+      options: (data.targets || []).map(function (target) {
+        return {
+          value: target.name,
+          label: target.name,
+          description: target.isCurrent
+            ? (data.language === 'en' ? 'Current target' : '当前目标 · ' + (target.device || ''))
+            : (target.device || (data.language === 'en' ? 'Target' : '目标')),
+          badge: target.isCurrent ? (data.language === 'en' ? 'CURRENT' : '当前') : '',
+          badgeKind: target.isCurrent ? 'accent' : '',
+        };
+      }),
+      onChange: function (targetName) { post({ type: 'switchTarget', targetName: targetName }); },
     });
-    select.addEventListener('change', function () { post({ type: 'switchTarget', targetName: select.value }); });
-    wrap.appendChild(select);
-    const cv = svg(icons.chevD);
-    cv.classList.add('cv');
-    wrap.appendChild(cv);
     box.appendChild(wrap);
     return box;
   }

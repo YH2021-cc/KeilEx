@@ -1,0 +1,250 @@
+:root {
+  --ks-bg: #22262a;
+  --ks-bg-hover: #292e33;
+  --ks-border: #3a4148;
+  --ks-border-hover: #4a535c;
+  --ks-text: #e7eaed;
+  --ks-muted: #9aa3ab;
+  --ks-accent: #39a3ff;
+  --ks-accent-soft: rgba(57, 163, 255, .13);
+  --ks-menu: #1b1e21;
+}
+
+.ks-select {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  font-family: inherit;
+}
+
+.ks-field {
+  width: 100%;
+  min-width: 0;
+}
+
+.ks-trigger {
+  width: 100%;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 9px;
+  border: 1px solid var(--ks-border);
+  border-radius: 7px;
+  background: linear-gradient(180deg, #262a2e, var(--ks-bg));
+  color: var(--ks-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  outline: none;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .045), 0 1px 2px rgba(0, 0, 0, .22);
+  transition: border-color .14s, background .14s, box-shadow .14s;
+}
+
+.ks-trigger:hover {
+  border-color: var(--ks-border-hover);
+  background: linear-gradient(180deg, #2a2f34, var(--ks-bg-hover));
+}
+
+.ks-trigger:focus-visible,
+.ks-select.open .ks-trigger {
+  border-color: var(--ks-accent);
+  box-shadow: 0 0 0 1px rgba(57, 163, 255, .32), inset 0 1px 0 rgba(255, 255, 255, .05);
+}
+
+.ks-trigger[disabled] {
+  opacity: .48;
+  cursor: not-allowed;
+}
+
+.ks-compact .ks-trigger {
+  height: 30px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  padding: 0 8px;
+}
+
+.ks-lead {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: #c58bd4;
+}
+
+.ks-lead svg {
+  width: 15px;
+  height: 15px;
+}
+
+.ks-value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .005em;
+}
+
+.ks-compact .ks-value {
+  font-size: 11.5px;
+}
+
+.ks-badge {
+  flex: none;
+  padding: 1px 6px;
+  border: 1px solid var(--ks-border);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .018);
+  color: var(--ks-muted);
+  font-family: "Cascadia Mono", Consolas, monospace;
+  font-size: 9px;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.ks-badge.ks-empty {
+  display: none;
+}
+
+.ks-badge.armcc {
+  color: #e2c08d;
+  border-color: rgba(226, 192, 141, .3);
+}
+
+.ks-badge.armclang {
+  color: #8fd0ff;
+  border-color: rgba(143, 208, 255, .28);
+}
+
+.ks-badge.accent {
+  color: #8fd0ff;
+  border-color: rgba(57, 163, 255, .32);
+  background: rgba(57, 163, 255, .08);
+}
+
+.ks-chev {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: #98a1a9;
+  transition: transform .15s, color .15s;
+}
+
+.ks-select.open .ks-chev {
+  transform: rotate(180deg);
+  color: #8fd0ff;
+}
+
+.ks-menu {
+  position: fixed;
+  z-index: 2147483000;
+  display: none;
+  max-height: 260px;
+  padding: 4px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--ks-menu);
+  border: 1px solid #3b4249;
+  border-radius: 8px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, .55), 0 2px 8px rgba(0, 0, 0, .4), inset 0 1px 0 rgba(255, 255, 255, .025);
+}
+
+.ks-menu.open {
+  display: block;
+  animation: ks-drop .12s ease-out;
+}
+
+@keyframes ks-drop {
+  from { opacity: 0; transform: translateY(-3px); }
+  to { opacity: 1; transform: none; }
+}
+
+.ks-menu::-webkit-scrollbar {
+  width: 9px;
+}
+
+.ks-menu::-webkit-scrollbar-thumb {
+  background: #3a4148;
+  border: 2px solid var(--ks-menu);
+  border-radius: 6px;
+}
+
+.ks-option {
+  width: 100%;
+  min-height: 31px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: #cdd3d8;
+  font: inherit;
+  font-size: 11.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ks-option:hover,
+.ks-option.active {
+  background: #272d33;
+  color: #fff;
+}
+
+.ks-option.selected {
+  background: var(--ks-accent-soft);
+  color: #fff;
+}
+
+.ks-option[disabled] {
+  opacity: .42;
+  cursor: not-allowed;
+}
+
+.ks-check {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: var(--ks-accent);
+  opacity: 0;
+}
+
+.ks-option.selected .ks-check {
+  opacity: 1;
+}
+
+.ks-opt-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.ks-opt-main b {
+  display: block;
+  overflow: hidden;
+  color: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ks-opt-main span {
+  display: block;
+  margin-top: 1px;
+  overflow: hidden;
+  color: #88919a;
+  font-size: 9.5px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ks-empty-option {
+  padding: 9px 10px;
+  color: #7e8891;
+  font-size: 11px;
+}

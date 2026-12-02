@@ -98,22 +98,23 @@
   function buildControl(field) {
     let input;
     if (field.type === 'select') {
-      input = document.createElement('select');
-      (field.options || []).forEach(function (opt) {
-        const option = document.createElement('option');
-        option.value = opt.value;
-        option.textContent = opt.label;
-        input.appendChild(option);
-      });
+      const holder = document.createElement('div');
+      holder.className = 'ks-field';
       const value = valueOf(field.id) == null ? '' : String(valueOf(field.id));
-      if (!Array.prototype.some.call(input.options, function (o) { return o.value === value; })) {
-        const option = document.createElement('option');
-        option.value = value;
-        option.textContent = value === '' ? '—' : value;
-        input.appendChild(option);
-      }
-      input.value = value;
-    } else if (field.type === 'textarea') {
+      const select = window.KeilSelect.create(holder, {
+        id: uniqueId(field),
+        value: value,
+        disabled: !!field.readonly,
+        options: (field.options || []).map(function (opt) {
+          return { value: String(opt.value), label: opt.label };
+        }),
+        onChange: function (next) { setValue(field.id, next); },
+      });
+      if (!state.controls[field.id]) state.controls[field.id] = [];
+      state.controls[field.id].push(select.control);
+      return holder;
+    }
+    if (field.type === 'textarea') {
       input = document.createElement('textarea');
       input.rows = Math.max(2, Number(field.rows) || 2);
       input.value = valueOf(field.id) == null ? '' : String(valueOf(field.id));
@@ -188,23 +189,32 @@
     if (!field) return null;
     const row = h('div', 'row');
     row.appendChild(h('label', null, field.label));
-    const select = document.createElement('select');
-    select.id = 'compilerSelect';
+    const holder = document.createElement('div');
+    holder.className = 'ks-field';
     const list = (state.data.compilers || []).slice();
     const current = String(valueOf('compiler') || '');
     if (current && !list.some(function (c) { return c.value === current; })) {
       list.push({ value: current, label: compilerLabel(current) });
     }
     if (!list.length) list.push({ value: current, label: compilerLabel(current) || '—' });
-    list.forEach(function (c) {
-      const option = document.createElement('option');
-      option.value = c.value;
-      option.textContent = c.label || compilerLabel(c.value);
-      select.appendChild(option);
+    const select = window.KeilSelect.create(holder, {
+      id: 'compilerSelect',
+      value: current || (list[0] && list[0].value) || '',
+      options: list.map(function (c) {
+        const kind = /clang/i.test(String(c.value || '')) || /ARMCLANG/i.test(String(c.kind || '')) ? 'ARMCLANG' : 'ARMCC';
+        return {
+          value: String(c.value),
+          label: c.label || compilerLabel(c.value),
+          description: kind === 'ARMCLANG' ? 'Arm Compiler 6 · 更严格的标准检查' : '经典 ARM Compiler · 当前工程',
+          badge: kind,
+          badgeKind: kind === 'ARMCLANG' ? 'armclang' : 'armcc',
+        };
+      }),
+      onChange: function (next) { setValue('compiler', next); },
     });
-    select.value = current || (list[0] && list[0].value) || '';
-    select.addEventListener('change', function () { setValue('compiler', select.value); });
-    row.appendChild(select);
+    if (!state.controls.compiler) state.controls.compiler = [];
+    state.controls.compiler.push(select.control);
+    row.appendChild(holder);
     row.appendChild(h('div', 'hint', label('compilerHint', '从 Keil 安装目录读取可用编译器；切换后写入 pCCUsed 和 uAC6。')));
     return row;
   }
@@ -677,34 +687,34 @@
     return l;
   }
   function debugSelect(labelText, current, options, onSelect) {
-    const wrap = h('div', 'dbg-select');
-    const button = h('button', 'dbg-select-btn');
-    button.type = 'button';
-    const value = h('span', null, current);
-    button.appendChild(value);
-    button.appendChild(iconSvg(icons.chev));
-    const menu = h('div', 'dbg-menu');
-    options.forEach(function (option) {
-      const item = h('button', null, option);
-      item.type = 'button';
-      item.addEventListener('click', function (e) {
-        e.stopPropagation();
-        value.textContent = option;
-        wrap.classList.remove('open');
-        if (onSelect) onSelect(option);
-      });
-      menu.appendChild(item);
-    });
-    button.addEventListener('click', function (e) {
-      e.stopPropagation();
-      document.querySelectorAll('.dbg-select.open').forEach(function (n) { if (n !== wrap) n.classList.remove('open'); });
-      wrap.classList.toggle('open');
-    });
-    wrap.appendChild(button);
-    wrap.appendChild(menu);
     const row = h('div', 'dbg-row');
     row.appendChild(h('label', null, labelText));
-    row.appendChild(wrap);
+    const holder = document.createElement('div');
+    holder.className = 'ks-field';
+    const descriptions = {
+      Normal: '普通连接',
+      'with Pre-reset': '连接前复位',
+      'under Reset': '复位保持中连接',
+      'Hw reset pulse without Stop': '硬件复位脉冲，不停止',
+      Autodetect: '自动选择复位方式',
+      'HW RESET': '硬件复位引脚',
+      SYSRESETREQ: '内核软复位',
+      VECTRESET: '向量复位',
+      'ST-Link': 'ST-LINK/V2',
+      'J-Link': 'SEGGER',
+      ULINK2: 'Keil',
+      SW: 'Serial Wire',
+      JTAG: '5-wire',
+    };
+    window.KeilSelect.create(holder, {
+      value: current,
+      compact: true,
+      options: options.map(function (option) {
+        return { value: option, label: option, description: descriptions[option] || '' };
+      }),
+      onChange: function (value) { if (onSelect) onSelect(value); },
+    });
+    row.appendChild(holder);
     return row;
   }
   function debugGroup(title, children) {
@@ -748,14 +758,14 @@
     const dbgPanel = h('div', 'debug-panel active');
     dbgPanel.dataset.panel = 'debug';
     dbgPanel.appendChild(debugGroup('调试适配器', [
-      debugRow('单元', (function () { const s = document.createElement('select'); ['ST-Link', 'J-Link', 'ULINK2'].forEach(function (v) { const o = document.createElement('option'); o.textContent = v; s.appendChild(o); }); return s; }())),
+      debugSelect('单元', 'ST-Link', ['ST-Link', 'J-Link', 'ULINK2'], function () {}),
       debugCheck('共享 ST-Link', false),
       debugRow('序列号', (function () { const i = document.createElement('input'); i.value = '31FF6A064D55333940202343'; return i; }())),
       (function () { const r = h('div', 'dbg-pair'); const a = document.createElement('input'); a.value = 'HW: V2.J37'; const b = document.createElement('input'); b.value = 'FW: V2.J37'; r.appendChild(a); r.appendChild(b); return r; }()),
       debugCheck('启动时检查版本', true),
     ]));
     dbgPanel.appendChild(debugGroup('目标通信', [
-      debugRow('端口', (function () { const s = document.createElement('select'); ['SW', 'JTAG'].forEach(function (v) { const o = document.createElement('option'); o.textContent = v; s.appendChild(o); }); return s; }())),
+      debugSelect('端口', 'SW', ['SW', 'JTAG'], function () {}),
       debugCheck('SWD 多核', false),
       debugRow('时钟', (function () { const r = h('div', 'dbg-pair'); const a = document.createElement('input'); a.value = '请求 10 MHz'; const b = document.createElement('input'); b.value = '选中 0 MHz'; r.appendChild(a); r.appendChild(b); return r; }())),
     ]));

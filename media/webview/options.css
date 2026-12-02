@@ -193,7 +193,10 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .dbg-row label { font-size: 11.5px; color: #b9b9b9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dbg-row input, .dbg-row select { height: 30px; width: 100%; border: 1px solid #3a3a3a; background: #1b1b1b; border-radius: 3px; color: #e0e0e0; font-size: 11.5px; padding: 0 7px; }
 .dbg-pair { display: flex; gap: 6px; }
-.dbg-pair input { flex: 1; }
+.dbg-pair input {
+  flex: 1; min-width: 0; height: 30px; border: 1px solid #3a3a3a; background: #1b1b1b;
+  border-radius: 3px; color: #e0e0e0; font-size: 11.5px; padding: 0 7px;
+}
 .dbg-check { display: flex; align-items: center; gap: 7px; font-size: 11.5px; color: #c8c8c8; margin: 3px 0; min-height: 26px; }
 .dbg-check input { width: 13px; height: 13px; accent-color: var(--accent); }
 .dbg-select { position: relative; }
