@@ -168,7 +168,7 @@ button:focus-visible, select:focus-visible { outline: 1px solid var(--accent); o
 .last-build .er { color: #f48771; }
 .last-build .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--green-2); }
 
-.empty { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 18px; text-align: center; }
+.empty { flex: 1; min-height: 0; height: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 18px; text-align: center; }
 .empty svg { width: 30px; height: 30px; color: #555; }
 .empty p { margin: 0; color: var(--muted); font-size: 10px; line-height: 1.55; }
 .empty button {
