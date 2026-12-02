@@ -174,7 +174,7 @@
   }
 
   function buildProjectBody() {
-    const wrap = h('div');
+    const wrap = h('div', 'items-body');
     const allCount = allFilesFor(state.selection.target).length;
     const toolbar = h('div', 'items-toolbar');
     const title = h('div', 'items-title');

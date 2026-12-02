@@ -432,6 +432,9 @@
   }
 
   function render() {
+    const oldTree = app.querySelector('.tree');
+    const oldScrollTop = oldTree ? oldTree.scrollTop : 0;
+    const oldScrollLeft = oldTree ? oldTree.scrollLeft : 0;
     app.textContent = '';
     if (!state.data || !state.data.projectName || !(state.data.targets || []).length) {
       app.appendChild(buildHead());
@@ -446,6 +449,11 @@
     app.appendChild(buildTreeSwitch());
     app.appendChild(buildTree());
     app.appendChild(buildFoot());
+    const nextTree = app.querySelector('.tree');
+    if (nextTree && !state.revealPath) {
+      nextTree.scrollTop = oldScrollTop;
+      nextTree.scrollLeft = oldScrollLeft;
+    }
     if (state.revealPath) {
       const target = app.querySelector(`[data-path="${cssEscape(state.revealPath)}"]`);
       if (target) {
