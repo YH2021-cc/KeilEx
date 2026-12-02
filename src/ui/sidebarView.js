@@ -57,6 +57,8 @@ class SidebarView {
         await controller.openOptions();
       } else if (msg.type === 'manageItems') {
         await controller.manageItems();
+      } else if (msg.type === 'createPair') {
+        await controller.createPairFiles(msg.targetName, msg.groupName);
       } else if (msg.type === 'openInKeil') {
         await controller.openInKeil();
       } else if (msg.type === 'refresh') {

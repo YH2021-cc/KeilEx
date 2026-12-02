@@ -594,6 +594,69 @@ class Controller {
     ItemsPanel.show(this);
   }
 
+  async createPairFiles(targetName, groupName) {
+    const project = await this.ensureProject();
+    if (!project) return;
+    const target = project.getTarget(targetName || project.getCurrentTargetName());
+    const group = target ? target.groups.find((g) => g.name === groupName) : null;
+    if (!group) {
+      this.showError(this.t('groupNotFound', groupName || ''));
+      return;
+    }
+    const input = await vscode.window.showInputBox({
+      title: this.t('createPairTitle'),
+      prompt: this.t('createPairPrompt'),
+      placeHolder: 'my_module',
+      validateInput: (value) => {
+        const name = String(value || '').replace(/\.(c|h)$/i, '').trim();
+        return !/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) ? this.t('createPairInvalid') : '';
+      },
+    });
+    if (input == null) return;
+    const base = String(input).replace(/\.(c|h)$/i, '').trim();
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(base)) {
+      this.showError(this.t('createPairInvalid'));
+      return;
+    }
+    const first = group.files.find((file) => file.absPath);
+    const dir = first ? path.dirname(first.absPath) : project.projDir;
+    const cPath = path.join(dir, `${base}.c`);
+    const hPath = path.join(dir, `${base}.h`);
+    if (fs.existsSync(cPath) || fs.existsSync(hPath)) {
+      this.showError(this.t('createPairExists', base));
+      return;
+    }
+    const guard = `${base.toUpperCase().replace(/[^A-Z0-9_]/g, '_')}_H`;
+    const header = [
+      `#ifndef ${guard}`,
+      `#define ${guard}`,
+      '',
+      '#ifdef __cplusplus',
+      'extern "C" {',
+      '#endif',
+      '',
+      '#ifdef __cplusplus',
+      '}',
+      '#endif',
+      '',
+      `#endif /* ${guard} */`,
+      '',
+    ].join('\n');
+    const source = [`#include "${base}.h"`, '', ''].join('\n');
+    try {
+      await fs.promises.writeFile(hPath, header, 'utf8');
+      await fs.promises.writeFile(cPath, source, 'utf8');
+      project.addFiles(target.name, groupName, [cPath, hPath]);
+      await project.saveProject();
+      this.afterProjectChanged();
+      if (ItemsPanel.current) ItemsPanel.current.refreshFromProject();
+      this.toast(this.t('createPairDone', `${base}.c / ${base}.h`));
+      await vscode.window.showTextDocument(vscode.Uri.file(cPath), { preview: false });
+    } catch (err) {
+      this.showError(this.t('createPairFailed', err && err.message ? err.message : err));
+    }
+  }
+
   async openInKeil() {
     const project = await this.ensureProject();
     if (!project) return;

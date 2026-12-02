@@ -307,6 +307,34 @@
     });
   }
 
+  let groupMenu = null;
+
+  function closeGroupMenu() {
+    if (groupMenu && groupMenu.parentNode) groupMenu.parentNode.removeChild(groupMenu);
+    groupMenu = null;
+  }
+
+  function showGroupMenu(x, y, targetName, groupName) {
+    closeGroupMenu();
+    const menu = h('div', 'ctx-menu');
+    const item = h('button', 'ctx-item', label('createPairMenu', '新建 .c / .h 文件'));
+    item.type = 'button';
+    item.addEventListener('click', function () {
+      closeGroupMenu();
+      post({ type: 'createPair', targetName: targetName, groupName: groupName });
+    });
+    menu.appendChild(item);
+    document.body.appendChild(menu);
+    const rect = menu.getBoundingClientRect();
+    menu.style.left = Math.max(4, Math.min(x, window.innerWidth - rect.width - 6)) + 'px';
+    menu.style.top = Math.max(4, Math.min(y, window.innerHeight - rect.height - 6)) + 'px';
+    groupMenu = menu;
+    setTimeout(function () {
+      window.addEventListener('click', closeGroupMenu, { once: true });
+      window.addEventListener('contextmenu', closeGroupMenu, { once: true });
+    }, 0);
+  }
+
   function buildTree() {
     if (state.treeMode === 'files') return buildFsTree();
     const tree = h('div', 'tree');
@@ -344,6 +372,10 @@
           if (gExpanded) state.expandedGroups.delete(key);
           else state.expandedGroups.add(key);
           render();
+        });
+        grow.addEventListener('contextmenu', function (event) {
+          event.preventDefault();
+          showGroupMenu(event.clientX, event.clientY, target.name, group.name);
         });
         tree.appendChild(grow);
         if (!gExpanded) return;

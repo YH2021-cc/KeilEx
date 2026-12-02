@@ -25,7 +25,7 @@
 从 VSIX 安装：
 
 ```powershell
-code --install-extension keil-studio-0.4.6.vsix --force
+code --install-extension keil-studio-0.4.7.vsix --force
 ```
 
 或在 VS Code 中：
@@ -76,7 +76,7 @@ npm run test:webview
 npm run package
 ```
 
-生成 `keil-studio-0.4.6.vsix`。
+生成 `keil-studio-0.4.7.vsix`。
 
 ## 目录
 

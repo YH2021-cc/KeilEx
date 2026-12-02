@@ -2,7 +2,7 @@
   "name": "keil-studio",
   "displayName": "KeilEx",
   "description": "Open, build, configure and sync Keil MDK-ARM projects inside VS Code. 在 VS Code 中打开、编译、配置并同步 Keil MDK-ARM 工程。",
-  "version": "0.4.6",
+  "version": "0.4.7",
   "publisher": "lxl-haha",
   "license": "MIT",
   "engines": {
@@ -309,8 +309,8 @@
         },
         "keilStudio.autoOpenProjectFolder": {
           "type": "boolean",
-          "default": true,
-          "description": "打开 .uvprojx 时自动在 VS Code 中打开工程所在文件夹。 / Automatically open the project folder when a Keil project is opened."
+          "default": false,
+          "description": "打开工程时是否自动切换 VS Code 文件夹。默认关闭，避免窗口重载导致自定义侧边栏消失。 / Open the project folder automatically. Disabled by default to avoid reloading the window."
         },
         "keilStudio.warnWhenKeilRunning": {
           "type": "boolean",
