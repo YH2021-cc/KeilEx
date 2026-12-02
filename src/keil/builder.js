@@ -52,9 +52,11 @@ async function detectUv4Path(configured) {
       const { stdout } = await execFileText('reg', ['query', key, '/v', 'Path']);
       const match = stdout.match(/Path\s+REG_SZ\s+(.+)/i);
       if (!match) continue;
-      const armPath = match[1].trim();
-      const uv4 = path.join(path.dirname(armPath), 'UV4', 'UV4.exe');
-      if (fileExists(uv4)) return uv4;
+      const armPath = match[1].trim().replace(/^"|"$/g, '');
+      for (const root of [path.dirname(armPath), path.dirname(path.dirname(armPath))]) {
+        const uv4 = path.join(root, 'UV4', 'UV4.exe');
+        if (fileExists(uv4)) return uv4;
+      }
     }
   }
   if (process.platform === 'win32') {
