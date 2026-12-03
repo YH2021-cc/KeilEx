@@ -12,6 +12,7 @@
     expandedGroups: new Set(),
     selectedFile: '',
     initialized: false,
+    currentTargetName: '',
     revealPath: '',
     treeMode: 'project',
     expandedDirs: new Set(),
@@ -341,7 +342,9 @@
   function buildTree() {
     if (state.treeMode === 'files') return buildFsTree();
     const tree = h('div', 'tree');
-    const targets = state.data.targets || [];
+    const allTargets = state.data.targets || [];
+    const currentTarget = allTargets.find(function (target) { return target.isCurrent; }) || allTargets[0];
+    const targets = currentTarget ? [currentTarget] : [];
     targets.forEach(function (target) {
       const expanded = state.expandedTargets.has(target.name);
       const row = h('div', 'row target' + (target.isCurrent ? ' current' : '') + (target.isCurrent ? '' : ' dim'));
@@ -531,6 +534,11 @@
     }
     if (revealPath) state.revealPath = revealPath;
     rememberExpansion(data);
+    const current = (data.targets || []).find(function (t) { return t.isCurrent; }) || (data.targets || [])[0];
+    if (current && state.currentTargetName !== current.name) {
+      state.expandedTargets.add(current.name);
+      state.currentTargetName = current.name;
+    }
     if (revealPath) {
       (data.targets || []).forEach(function (target) {
         (target.groups || []).forEach(function (group) {
