@@ -143,6 +143,36 @@
     return input;
   }
 
+  const FIELD_TIPS = {
+    strict: '严格按照 ANSI C 标准编译，不启用编译器扩展。',
+    gnu: '启用 GNU 编译器扩展。',
+    c99: '启用 C99 语言特性。',
+    optimTime: '优先优化执行速度。',
+    enumInt: '枚举类型始终使用 int 作为底层容器类型。',
+    plainCh: '将 char 视为有符号类型。',
+    ropi: '生成只读段位置无关代码。',
+    rwpi: '生成读写段位置无关代码。',
+    thumb: '使用 Thumb/Thumb-2 指令集。',
+    surpInc: '不自动包含编译器默认头文件。',
+    oneElfS: '每个函数单独生成一个 ELF 段。',
+    splitLS: '拆分 LDM/STM 多寄存器加载与存储。',
+    aRopi: '生成只读段位置无关代码。',
+    aRwpi: '生成读写段位置无关代码。',
+    aThumb: '使用 Thumb/Thumb-2 指令集。',
+    aSplitLS: '拆分 LDM/STM 多寄存器加载与存储。',
+    aNoWarn: '关闭汇编器警告。',
+    aSurpInc: '不自动包含汇编器默认头文件。',
+    aUseXO: '使用 .xo 目标文件。',
+    swStkChk: '启用软件栈检查。',
+    aInterw: '允许 ARM 与 Thumb 代码交互。',
+    lRopi: '使只读段位置无关。',
+    lRwpi: '使读写段位置无关。',
+    noStLib: '链接时不搜索标准库。',
+    repFail: "将“可能失败”的条件报告为错误。",
+    useFile: '使用指定的 Scatter 文件。',
+    umfTarg: '使用目标对话框中的存储布局。',
+  };
+
   function buildCheckbox(field, labelText) {
     const wrap = h('label', 'check' + (field.readonly ? ' readonly' : ''));
     const input = document.createElement('input');
@@ -154,6 +184,8 @@
     input.addEventListener('change', function () { setValue(field.id, input.checked); });
     wrap.appendChild(input);
     wrap.appendChild(document.createTextNode(labelText || field.label));
+    const tip = field.hint ? (field.hint[state.language] || field.hint.zh) : FIELD_TIPS[field.id];
+    if (tip) wrap.title = tip;
     if (!state.controls[field.id]) state.controls[field.id] = [];
     state.controls[field.id].push(input);
     return wrap;
@@ -670,7 +702,9 @@
     row.appendChild(h('label', null, 'Use'));
     const holder = document.createElement('div');
     holder.className = 'ks-field';
-    const list = [
+    const list = (state.data.debuggers && state.data.debuggers.length) ? state.data.debuggers.map(function (item) {
+      return { name: item.name, dll: item.dll, index: String(item.index == null ? '' : item.index) };
+    }) : [
       { name: 'ULINK2/ME Cortex Debugger', dll: 'BIN\\UL2CM3.DLL', index: '0' },
       { name: 'ULINK Pro Cortex Debugger', dll: 'BIN\\ULP2CM3.DLL', index: '1' },
       { name: 'ULINKplus Debugger', dll: 'BIN\\ULP2CM3.DLL', index: '2' },

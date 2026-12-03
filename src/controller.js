@@ -7,6 +7,7 @@ const vscode = require('vscode');
 const { KeilProject } = require('./keil/project');
 const { KeilBuilder, detectUv4Path, countKeilProcesses } = require('./keil/builder');
 const { detectCompilers } = require('./keil/compilers');
+const { detectDebuggers } = require('./keil/debuggers');
 const { syncKeilIntelliSense } = require('./keil/intellisense');
 const { OptionsPanel } = require('./ui/optionsPanel');
 const { ItemsPanel } = require('./ui/itemsPanel');
@@ -44,6 +45,7 @@ class Controller {
     this.project = null;
     this.uv4Path = '';
     this.compilers = [];
+    this.debuggers = [];
     this.keilRunning = false;
     this.building = false;
     this.currentBuilder = null;
@@ -105,11 +107,18 @@ class Controller {
   getCompilers() {
     if (!this.compilers || !this.compilers.length) {
       this.compilers = detectCompilers(this.uv4Path, {
-      armccPath: this.config.get('armccPath', ''),
-      armclangPath: this.config.get('armclangPath', ''),
-    });
+        armccPath: this.config.get('armccPath', ''),
+        armclangPath: this.config.get('armclangPath', ''),
+      });
     }
     return this.compilers || [];
+  }
+
+  getDebuggers() {
+    if (!this.debuggers || !this.debuggers.length) {
+      this.debuggers = detectDebuggers(this.uv4Path);
+    }
+    return this.debuggers || [];
   }
 
   t(key, ...args) {
@@ -339,6 +348,7 @@ class Controller {
       armccPath: this.config.get('armccPath', ''),
       armclangPath: this.config.get('armclangPath', ''),
     });
+    this.debuggers = detectDebuggers(this.uv4Path);
     this.context.workspaceState.update('keilStudio.activeProject', project.projPath);
     this.setupWatcher();
     this.startPolling();
@@ -1087,6 +1097,7 @@ class Controller {
             armccPath: this.config.get('armccPath', ''),
             armclangPath: this.config.get('armclangPath', ''),
           });
+          this.debuggers = detectDebuggers(this.uv4Path);
           this.updateStatus();
         });
       }
@@ -1095,6 +1106,7 @@ class Controller {
           armccPath: this.config.get('armccPath', ''),
           armclangPath: this.config.get('armclangPath', ''),
         });
+        this.debuggers = detectDebuggers(this.uv4Path);
         this.updateStatus();
         if (OptionsPanel.current) OptionsPanel.current.refreshFromProject();
       }
