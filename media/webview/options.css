@@ -302,6 +302,9 @@ body{background:radial-gradient(1100px 580px at 82% -18%,rgba(61,165,255,.06),tr
 .device-row span{color:#73808a;font-size:9.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .device-row:hover{background:#222a31;color:#fff}
 .device-row.selected{background:rgba(61,165,255,.14);color:#fff}
+.device-family{display:flex;align-items:center;height:28px;padding:0 8px;margin-top:3px;color:#9fd0f5;background:#182028;border-radius:4px;font-size:10.5px;font-weight:600;cursor:pointer}
+.device-family:before{content:"▾";margin-right:6px;color:#6e8da5}
+.device-subfamily{height:24px;padding:4px 8px 0 22px;color:#6f7d88;font-size:9.5px;letter-spacing:.03em}
 .device-meta{border:1px solid #2f3942;border-radius:6px;background:#151a1e;padding:14px 15px;min-width:0}
 .device-meta-title{font-size:17px;font-weight:650;color:#fff;margin-bottom:7px}
 .device-meta-line{color:#9aa6b0;font-size:11px;line-height:1.65}

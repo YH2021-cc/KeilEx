@@ -74,14 +74,25 @@ function parsePack(file) {
     }
     let flash = '';
     let ram = '';
+    let iromStart = '';
+    let iramStart = '';
     const memories = [];
     walk(device, 'memory', memories);
     for (const memory of memories) {
       const memoryName = (memory.getAttribute('name') || memory.getAttribute('id') || '').toUpperCase();
       const size = memory.getAttribute('size') || childText(memory, 'size');
-      if (!flash && (memoryName.includes('IROM') || memoryName.includes('FLASH'))) flash = size;
-      if (!ram && (memoryName.includes('IRAM') || memoryName.includes('RAM'))) ram = size;
+      const start = memory.getAttribute('start') || childText(memory, 'start');
+      if (!flash && (memoryName.includes('IROM') || memoryName.includes('FLASH'))) { flash = size; iromStart = start; }
+      if (!ram && (memoryName.includes('IRAM') || memoryName.includes('RAM'))) { ram = size; iramStart = start; }
     }
+    const compileNodes = [];
+    walk(device, 'compile', compileNodes);
+    const debugNodes = [];
+    walk(device, 'debug', debugNodes);
+    const algorithmNodes = [];
+    walk(device, 'algorithm', algorithmNodes);
+    const processorNodes = [];
+    walk(device, 'processor', processorNodes);
     result.push({
       name: deviceName,
       vendor: (device.getAttribute('Dvendor') || familyVendor || vendor || '').replace(/:\d+$/, ''),
@@ -89,6 +100,13 @@ function parsePack(file) {
       subFamily,
       flash,
       ram,
+      iromStart,
+      iramStart,
+      header: compileNodes[0] ? (compileNodes[0].getAttribute('header') || '') : '',
+      define: compileNodes[0] ? (compileNodes[0].getAttribute('define') || '') : '',
+      svd: debugNodes[0] ? (debugNodes[0].getAttribute('svd') || '') : '',
+      algorithm: algorithmNodes[0] ? (algorithmNodes[0].getAttribute('name') || '') : '',
+      core: processorNodes[0] ? (processorNodes[0].getAttribute('Dcore') || '') : '',
       description,
       pack,
       version,

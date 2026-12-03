@@ -409,27 +409,85 @@
       setValue('vendor', device.vendor);
       const packField = fieldOf('packId');
       if (packField) setValue('packId', packIdOf(device));
+      if (device.svd && fieldOf('sfdFile')) setValue('sfdFile', '$$Device:' + device.name + '$' + device.svd.replace(/\//g, '\\'));
+      if (device.header && fieldOf('registerFile')) setValue('registerFile', '$$Device:' + device.name + '$' + device.header.replace(/\//g, '\\'));
+      if (device.iromStart && fieldOf('iromStart')) {
+        setValue('iromStart', device.iromStart);
+        if (fieldOf('iromSize') && device.flash) setValue('iromSize', device.flash);
+        if (fieldOf('iromEnable')) setValue('iromEnable', true);
+      }
+      if (device.iramStart && fieldOf('iramStart')) {
+        setValue('iramStart', device.iramStart);
+        if (fieldOf('iramSize') && device.ram) setValue('iramSize', device.ram);
+        if (fieldOf('iramEnable')) setValue('iramEnable', true);
+      }
+      if (fieldOf('flashDriver')) {
+        const algorithm = String(device.algorithm || '').replace(/^.*[\\/]/, '').replace(/\.FLM$/i, '');
+        let driver = String(valueOf('flashDriver') || '');
+        if (driver && algorithm) {
+          const hex = function (value) { return String(value || '').replace(/^0x/i, '').toUpperCase(); };
+          const flashPath = 'Flash\\' + algorithm + '.FLM';
+          driver = driver.replace(/-FF0[^\s)]+/g, '-FF0' + algorithm);
+          driver = driver.replace(/-FS[0-9A-Fa-f]+/g, '-FS' + hex(device.iromStart));
+          driver = driver.replace(/-FL[0-9A-Fa-f]+/g, '-FL' + hex(device.flash));
+          driver = driver.replace(/-FD[0-9A-Fa-f]+/g, '-FD' + hex(device.iramStart));
+          driver = driver.replace(/-FC[0-9A-Fa-f]+/g, '-FC' + hex(device.ram));
+          driver = driver.replace(/\$\$Device:[^$]+\$Flash\\[^)]+\.FLM/gi, function () {
+            return '$$Device:' + device.name + '$' + flashPath;
+          });
+          setValue('flashDriver', driver);
+        }
+      }
       Array.prototype.forEach.call(list.children, function (row) {
         row.classList.toggle('selected', row.dataset.device === device.name);
       });
       updateMeta(device);
     }
+    const collapsedFamilies = new Set();
     function renderList() {
       const query = search.value.trim().toLowerCase();
       list.textContent = '';
       const filtered = devices.filter(function (device) {
         if (!query) return true;
         return (device.name + ' ' + device.family + ' ' + device.subFamily + ' ' + device.pack).toLowerCase().indexOf(query) >= 0;
-      }).slice(0, 300);
-      filtered.forEach(function (device) {
+      });
+      function addDeviceRow(device) {
         const row = h('div', 'device-row' + (device.name === valueOf('device') ? ' selected' : ''));
         row.dataset.device = device.name;
         row.appendChild(h('b', null, device.name));
         row.appendChild(h('span', null, device.family || ''));
         row.addEventListener('click', function () { selectDevice(device); });
         list.appendChild(row);
-      });
+      }
+      if (query) {
+        filtered.slice(0, 300).forEach(addDeviceRow);
+      } else {
+        const families = {};
+        filtered.forEach(function (device) {
+          const family = device.family || 'Other';
+          if (!families[family]) families[family] = {};
+          const sub = device.subFamily || '';
+          if (!families[family][sub]) families[family][sub] = [];
+          families[family][sub].push(device);
+        });
+        Object.keys(families).sort().forEach(function (family) {
+          const head = h('div', 'device-family', family);
+          head.addEventListener('click', function () {
+            if (collapsedFamilies.has(family)) collapsedFamilies.delete(family);
+            else collapsedFamilies.add(family);
+            renderList();
+          });
+          list.appendChild(head);
+          if (collapsedFamilies.has(family)) return;
+          Object.keys(families[family]).sort().forEach(function (sub) {
+            if (sub) list.appendChild(h('div', 'device-subfamily', sub));
+            families[family][sub].forEach(addDeviceRow);
+          });
+        });
+      }
       if (!filtered.length) list.appendChild(h('div', 'device-empty', '没有匹配器件'));
+      const selected = list.querySelector('.device-row.selected');
+      if (selected && !query) selected.scrollIntoView({ block: 'nearest' });
     }
     search.addEventListener('input', renderList);
     renderList();
@@ -843,26 +901,20 @@
     const panel = h('div', 'panel');
     panel.dataset.tab = 'utilities';
     const inner = h('div', 'body-inner');
-    const cols = h('div', 'cols');
-    const left = h('div', 'col');
-    const right = h('div', 'col');
     const settings = h('button', 'btn small', label('debugSettings', '设置…'));
     settings.type = 'button';
     settings.addEventListener('click', function () { showDebugDialog('flash'); });
     const settingsRow = h('div', 'row');
     settingsRow.appendChild(h('label', null, '驱动设置'));
     settingsRow.appendChild(settings);
-    left.appendChild(section(fieldOf('utilDriverIndex') ? fieldOf('utilDriverIndex').group : 'Flash 下载', [
+    inner.appendChild(section('Flash 下载', [
       rowField('utilDriverIndex'), rowField('utilDriverDll'), checkField('utilFlashSeq'),
       rowField('utilProtocol'), rowField('utilClock'), settingsRow,
-    ]));
+    ], 'v3-card'));
     const note = h('div', 'note');
     note.appendChild(iconSvg(icons.info));
     note.appendChild(h('span', null, 'Flash 算法由 Keil 的 TargetDriverDllRegistry 管理；高级私有字段可在右上角 </> XML 中编辑。'));
-    right.appendChild(note);
-    cols.appendChild(left);
-    cols.appendChild(right);
-    inner.appendChild(cols);
+    inner.appendChild(note);
     panel.appendChild(inner);
     return panel;
   }
