@@ -183,6 +183,20 @@ const FIELDS = [
   f('cCode', 'listing', G.listingPage, 'C 源码', 'C source', 'checkbox', 'opt', p(P.optList, 'CCode')),
   f('cListInc', 'listing', G.listingPage, 'C 包含文件', 'C include files', 'checkbox', 'opt', p(P.optList, 'CListInc')),
   f('linkerCodeListing', 'listing', G.listingPage, '链接器代码列表', 'Linker code listing', 'checkbox', 'opt', p(P.optList, 'LinkerCodeListing')),
+  f('asmListing', 'listing', G.listingPage, '汇编列表', 'Assembler listing', 'checkbox', 'proj', p(P.misc, 'AdsALst')),
+  f('asmListingXref', 'listing', G.listingPage, '汇编交叉引用', 'Assembler cross reference', 'checkbox', 'proj', p(P.misc, 'AdsACrf')),
+  f('cListing', 'listing', G.listingPage, 'C 编译器列表', 'C compiler listing', 'checkbox', 'proj', p(P.misc, 'RvctClst')),
+  f('cPreListing', 'listing', G.listingPage, 'C 预处理器列表', 'C preprocessor listing', 'checkbox', 'proj', p(P.misc, 'GenPPlst')),
+  f('linkerListing', 'listing', G.listingPage, '链接器列表', 'Linker listing', 'checkbox', 'proj', p(P.misc, 'AdsLLst')),
+  f('linkerMemoryMap', 'listing', G.listingPage, 'Memory Map', 'Memory Map', 'checkbox', 'proj', p(P.misc, 'AdsLmap')),
+  f('linkerSymbols', 'listing', G.listingPage, 'Symbols', 'Symbols', 'checkbox', 'proj', p(P.misc, 'AdsLsym')),
+  f('linkerSizeInfo', 'listing', G.listingPage, 'Size Info', 'Size Info', 'checkbox', 'proj', p(P.misc, 'AdsLszi')),
+  f('linkerCallgraph', 'listing', G.listingPage, 'Callgraph', 'Callgraph', 'checkbox', 'proj', p(P.misc, 'AdsLcgr')),
+  f('linkerXref', 'listing', G.listingPage, 'Cross Reference', 'Cross Reference', 'checkbox', 'proj', p(P.misc, 'AdsLsxf')),
+  f('linkerTotals', 'listing', G.listingPage, 'Totals Info', 'Totals Info', 'checkbox', 'proj', p(P.misc, 'AdsLtoi')),
+  f('linkerUnused', 'listing', G.listingPage, 'Unused Sections Info', 'Unused Sections Info', 'checkbox', 'proj', p(P.misc, 'AdsLsun')),
+  f('linkerVeneers', 'listing', G.listingPage, 'Veneers Info', 'Veneers Info', 'checkbox', 'proj', p(P.misc, 'AdsLven')),
+
 
   // ----------------------------------------------------------------- User
   f('beforeCompileRun1', 'user', G.userCompile, '运行程序 1', 'Run program 1', 'checkbox', 'proj', p(P.common, 'BeforeCompile', 'RunUserProg1')),

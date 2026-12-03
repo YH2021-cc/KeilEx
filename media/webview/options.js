@@ -364,26 +364,32 @@
     inner.appendChild(section('列表文件', [
       rowField('optListingPath'), rowField('pageWidth'), rowField('pageLength'), rowField('tabStop'), checkField('generateListings'),
     ], 'v3-card'));
-    const grid = h('div', 'v3-code-grid');
-    ['createAListing', 'createCListing', 'createIListing', 'asmCond', 'asmSymb', 'asmXref', 'cCond', 'cCode', 'cListInc'].forEach(function (id) {
+    const asm = section('汇编列表', [
+      checkField('asmListing'),
+      h('div', 'v3-indent', [checkField('asmListingXref')]),
+    ], 'v3-card');
+    inner.appendChild(asm);
+    inner.appendChild(section('C 列表', [
+      checkField('cListing'),
+      checkField('cPreListing'),
+    ], 'v3-card'));
+    const fixed = function (id) {
       const node = checkField(id);
-      if (node) grid.appendChild(node);
+      if (!node) return null;
+      const input = node.querySelector('input');
+      if (input) { input.checked = true; input.disabled = true; }
+      state.values[id] = true;
+      return node;
+    };
+    const linkerGrid = h('div', 'v3-code-grid');
+    ['linkerMemoryMap', 'linkerSymbols', 'linkerSizeInfo', 'linkerCallgraph', 'linkerXref', 'linkerTotals', 'linkerUnused', 'linkerVeneers'].forEach(function (id) {
+      const node = fixed(id);
+      if (node) linkerGrid.appendChild(node);
     });
-    inner.appendChild(section('列表内容', [grid], 'v3-card'));
-    const linker = h('div', 'v3-linker-options');
-    ['createLListing', 'linkerCodeListing'].forEach(function (id) {
-      const node = checkField(id);
-      if (node) {
-        const input = node.querySelector('input');
-        if (input) {
-          input.checked = true;
-          input.disabled = true;
-        }
-        state.values[id] = true;
-        linker.appendChild(node);
-      }
-    });
-    inner.appendChild(section('链接器列表', [linker], 'v3-card'));
+    inner.appendChild(section('链接器列表', [
+      fixed('linkerListing'),
+      linkerGrid,
+    ], 'v3-card'));
     panel.appendChild(inner);
     return panel;
   }
@@ -657,6 +663,53 @@
     return panel;
   }
 
+  function debuggerRow() {
+    const field = fieldOf('driverDll');
+    if (!field) return null;
+    const row = h('div', 'row v3-debugger-row');
+    row.appendChild(h('label', null, 'Use'));
+    const holder = document.createElement('div');
+    holder.className = 'ks-field';
+    const list = [
+      { name: 'ULINK2/ME Cortex Debugger', dll: 'BIN\\UL2CM3.DLL', index: '0' },
+      { name: 'ULINK Pro Cortex Debugger', dll: 'BIN\\ULP2CM3.DLL', index: '1' },
+      { name: 'ULINKplus Debugger', dll: 'BIN\\ULP2CM3.DLL', index: '2' },
+      { name: 'CMSIS-DAP Debugger', dll: 'BIN\\CMSIS_AGDI.DLL', index: '3' },
+      { name: 'J-LINK / J-TRACE Cortex', dll: 'BIN\\JLink\\JLinkARM.dll', index: '4' },
+      { name: 'Models Cortex-M Debugger', dll: 'BIN\\SARMCM3.DLL', index: '5' },
+      { name: 'ST-Link Debugger', dll: 'STLink\\ST-LINKIII-KEIL_SWO.dll', index: '6' },
+      { name: 'NU-Link Debugger', dll: 'BIN\\NuLink.DLL', index: '7' },
+      { name: 'Pemicrio Debugger', dll: 'BIN\\Pemicrio.DLL', index: '8' },
+      { name: 'SiLabs UDA Debugger', dll: 'BIN\\SiLabs.DLL', index: '9' },
+      { name: 'Altera Blaster Cortex Debugger', dll: 'BIN\\AlteraBlaster.DLL', index: '10' },
+    ];
+    const current = String(valueOf('driverDll') || '');
+    if (current && !list.some(function (item) { return item.dll.toLowerCase() === current.toLowerCase(); })) {
+      list.push({ name: current.split(/[\\/]/).pop(), dll: current, index: '' });
+    }
+    const currentItem = list.find(function (item) { return item.dll.toLowerCase() === current.toLowerCase(); }) || list[0];
+    const select = window.KeilSelect.create(holder, {
+      value: currentItem.dll,
+      options: list.map(function (item) {
+        return { value: item.dll, label: item.name, description: item.dll };
+      }),
+      onChange: function (value) {
+        const item = list.find(function (entry) { return entry.dll === value; });
+        setValue('driverDll', value);
+        if (item && item.index !== '') setValue('driverIndex', item.index);
+      },
+    });
+    if (!state.controls.driverDll) state.controls.driverDll = [];
+    state.controls.driverDll.push(select.control);
+    row.appendChild(holder);
+    const settings = h('button', 'btn small', label('debugSettings', '设置…'));
+    settings.type = 'button';
+    settings.addEventListener('click', function () { showDebugDialog('debug'); });
+    row.appendChild(settings);
+    return row;
+  }
+
+
   function buildDebugPanel() {
     const panel = h('div', 'panel');
     panel.dataset.tab = 'debug';
@@ -667,12 +720,9 @@
     const settings = h('button', 'btn small', label('debugSettings', '设置…'));
     settings.type = 'button';
     settings.addEventListener('click', function () { showDebugDialog('debug'); });
-    const settingsRow = h('div', 'row');
-    settingsRow.appendChild(h('label', null, '驱动设置'));
-    settingsRow.appendChild(settings);
     left.appendChild(section(fieldOf('useSim') ? fieldOf('useSim').group : '调试模式', [
       checkField('useSim'), checkField('useTarget'),
-      rowField('driverDll'), rowField('driverIndex'), settingsRow,
+      debuggerRow(),
     ]));
     left.appendChild(section(fieldOf('loadApp') ? fieldOf('loadApp').group : '启动行为', [
       checkField('loadApp'), checkField('runToMain'), rowField('initFile'), rowField('targetInitFile'),
