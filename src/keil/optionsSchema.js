@@ -140,6 +140,9 @@ const FIELDS = [
   f('toolset', 'target', G.clock, '工具链', 'Toolset', 'text', 'proj', ['ToolsetName'], { readonly: true }),
   f('compiler', 'target', G.clock, 'ARM 编译器', 'ARM compiler', 'text', 'proj', ['pCCUsed']),
   f('microLib', 'target', G.clock, '使用 MicroLIB', 'Use MicroLIB', 'checkbox', 'proj', p(P.misc, 'useUlib')),
+  f('useFpu', 'target', G.clock, '启用 FPU', 'Use FPU', 'checkbox', 'proj', p(P.misc, 'RvdsVP'), {
+    hint: { zh: '为支持硬件浮点的 Cortex-M4/M7/M33 等内核启用 FPU。', en: 'Enable the hardware floating-point unit for FPU-capable cores.' },
+  }),
   f('crossModule', 'target', G.clock, '跨模块优化', 'Cross-module optimization', 'checkbox', 'proj', p(P.misc, 'uLtcg')),
   f('bigEndian', 'target', G.clock, '大端模式', 'Big endian', 'checkbox', 'proj', p(P.misc, 'BigEnd')),
   f('startup', 'target', G.clock, '启动文件选择', 'Startup selection', 'text', 'proj', p(P.misc, 'StupSel'), {

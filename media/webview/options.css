@@ -521,5 +521,13 @@ body{background:radial-gradient(1100px 580px at 82% -18%,rgba(61,165,255,.06),tr
 .path-card>.path-row{height:auto;align-items:start}
 .path-card>.path-row>.path-editor{width:100%}
 .path-open{position:relative;z-index:2}
+.scatter-card>.path-row{height:auto;align-items:start}
+.path-card>.path-row{grid-template-columns:150px minmax(0,1fr) auto}
+.scatter-card>.path-row{grid-template-columns:150px minmax(0,1fr) auto}
+.path-row .ctl{min-width:0}
+.scatter-select{flex:1;min-width:0}
+.path-row .ctl .ks-host{width:100%}
+.path-card .path-row>label,.scatter-card .path-row>label{white-space:normal;line-height:1.35}
+.path-card .path-row textarea,.scatter-card .path-row textarea{height:84px}
 
 

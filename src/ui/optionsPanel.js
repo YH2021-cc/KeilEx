@@ -4,6 +4,7 @@ const path = require('path');
 const vscode = require('vscode');
 const { getOptionsData, applyOptions } = require('../keil/optionsSchema');
 const { readDriverSetup, applyDriverSetup } = require('../keil/driverSetup');
+const { findScatterFiles } = require('../keil/scatter');
 const { optionsHtml } = require('./webviewHtml');
 const { strings } = require('../i18n');
 
@@ -107,6 +108,7 @@ class OptionsPanel {
       compilers: this.controller.getCompilers ? this.controller.getCompilers() : [],
       debuggers: this.controller.getDebuggers ? this.controller.getDebuggers() : [],
       projectDir: project.projDir,
+      scatterFiles: findScatterFiles(project.projDir),
       driverSetup,
     };
   }
@@ -217,6 +219,46 @@ class OptionsPanel {
       const abs = path.isAbsolute(raw) ? raw : path.resolve(project.projDir, raw.replace(/\\/g, '/'));
       try {
         await vscode.commands.executeCommand('revealFileInOS', vscode.Uri.file(abs));
+      } catch (err) {
+        this.panel.webview.postMessage({ type: 'error', message: String(err && err.message ? err.message : err) });
+      }
+      return;
+    }
+    if (msg.type === 'browseFolder') {
+      const uris = await vscode.window.showOpenDialog({
+        canSelectMany: false,
+        canSelectFiles: false,
+        canSelectFolders: true,
+        title: msg.kind === 'listing'
+          ? (this.language === 'en' ? 'Select listing folder' : '选择列表文件夹')
+          : (this.language === 'en' ? 'Select object folder' : '选择对象文件夹'),
+      });
+      if (uris && uris[0]) {
+        this.panel.webview.postMessage({ type: 'folderPicked', kind: msg.kind || 'output', path: uris[0].fsPath });
+      }
+      return;
+    }
+    if (msg.type === 'browseScatter') {
+      const uris = await vscode.window.showOpenDialog({
+        canSelectMany: false,
+        canSelectFiles: true,
+        canSelectFolders: false,
+        filters: { 'Scatter files': ['sct'], 'All files': ['*'] },
+        title: this.language === 'en' ? 'Select scatter file' : '选择 Scatter 文件',
+      });
+      if (uris && uris[0]) {
+        const project = this.controller.getProject();
+        const rel = project ? path.relative(project.projDir, uris[0].fsPath).replace(/\//g, '\\') : uris[0].fsPath;
+        this.panel.webview.postMessage({ type: 'scatterPicked', path: rel });
+      }
+      return;
+    }
+    if (msg.type === 'openFile') {
+      const project = this.controller.getProject();
+      if (!project || !msg.path) return;
+      const abs = path.isAbsolute(msg.path) ? msg.path : path.resolve(project.projDir, String(msg.path).replace(/\\/g, '/'));
+      try {
+        await vscode.commands.executeCommand('vscode.open', vscode.Uri.file(abs));
       } catch (err) {
         this.panel.webview.postMessage({ type: 'error', message: String(err && err.message ? err.message : err) });
       }

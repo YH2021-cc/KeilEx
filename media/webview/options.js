@@ -287,6 +287,25 @@
     return label;
   }
 
+  function tipCheck(id, english, tip) {
+    const field = fieldOf(id);
+    if (!field) return null;
+    const label = h('label', 'check');
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.checked = !!valueOf(id);
+    input.id = uniqueId(field);
+    input.dataset.field = id;
+    input.addEventListener('change', function () { setValue(id, input.checked); });
+    if (!state.controls[id]) state.controls[id] = [];
+    state.controls[id].push(input);
+    label.appendChild(input);
+    const span = h('span', 'tip', english);
+    span.dataset.tip = tip;
+    label.appendChild(span);
+    return label;
+  }
+
   function rowField(id, options) {
     const field = fieldOf(id);
     if (!field) return null;
@@ -431,9 +450,13 @@
     top.appendChild(v3Section('器件', [
       v3Field('xtal'), v3Field('rtos'), v3Field('sfdFile'),
     ]));
-    top.appendChild(v3Section('代码生成', [
-      compilerRow(), checkField('microLib'), checkField('bigEndian'), checkField('crossModule'),
-    ]));
+    const cpuText = String(valueOf('cpu') || '');
+    const deviceText = String(valueOf('device') || '');
+    const fpuSupported = /CORTEX-M(?:4|7|33|35P|55|85)|CORTEX-M4F|CORTEX-M7F/i.test(cpuText)
+      || /STM32F4|STM32F7|STM32H7|STM32G4|STM32L4|STM32L5|STM32U5/i.test(deviceText);
+    const codeChildren = [compilerRow(), checkField('microLib'), checkField('bigEndian'), checkField('crossModule')];
+    if (fpuSupported) codeChildren.push(checkField('useFpu'));
+    top.appendChild(v3Section('代码生成', codeChildren));
     const memStack = h('div', 'mem-stack');
     const memRow = function (labelText, startId, sizeId, enableId, onchip, startup) {
       const row = h('div', 'mem-row' + (onchip ? ' onchip' : ''));
@@ -600,6 +623,7 @@
     const toolbar = h('div', 'toolbar');
     const folder = h('button', 'icon-btn', '选择列表文件夹…');
     folder.type = 'button';
+    folder.addEventListener('click', function () { api.postMessage({ type: 'browseFolder', kind: 'listing' }); });
     toolbar.appendChild(folder);
     const tools = h('div');
     tools.style.display = 'flex';
@@ -628,19 +652,19 @@
       return box;
     };
     const asm = checkField('asmListing');
-    asm.appendChild(h('span', 'mono', '  .\\build\\Keil\\*.lst'));
+    asm.appendChild(h('span', 'mono listing-path', '  .\\build\\Keil\\*.lst'));
     const asmBox = inner([asm]);
     const xref = checkField('asmListingXref');
     const xrefWrap = h('div'); xrefWrap.style.paddingLeft = '22px'; xrefWrap.appendChild(xref);
     asmBox.appendChild(xrefWrap);
     sec.appendChild(asmBox);
     const c = checkField('cListing');
-    c.appendChild(h('span', 'mono', '  .\\build\\Keil\\*.txt'));
+    c.appendChild(h('span', 'mono listing-path', '  .\\build\\Keil\\*.txt'));
     const pre = checkField('cPreListing');
-    pre.appendChild(h('span', 'mono', '  .\\build\\Keil\\*.i'));
+    pre.appendChild(h('span', 'mono listing-path', '  .\\build\\Keil\\*.i'));
     sec.appendChild(inner([c, pre]));
     const linker = checkField('linkerListing');
-    linker.appendChild(h('span', 'mono', '  .\\build\\Keil\\' + (valueOf('outputName') || 'project') + '.map'));
+    linker.appendChild(h('span', 'mono listing-path', '  .\\build\\Keil\\' + (valueOf('outputName') || 'project') + '.map'));
     const linkerBox = inner([linker]);
     const grid = h('div', 'check-grid');
     grid.style.marginTop = '4px';
@@ -667,6 +691,7 @@
     const left = h('div', 'left');
     const folder = h('button', 'icon-btn', '选择对象文件夹…');
     folder.type = 'button';
+    folder.addEventListener('click', function () { api.postMessage({ type: 'browseFolder', kind: 'output' }); });
     left.appendChild(folder);
     toolbar.appendChild(left);
     const nameField = h('div', 'field');
@@ -678,14 +703,14 @@
     sec.appendChild(toolbar);
     sec.appendChild(h('div', 'divider'));
     const executable = radioField('createExecutable', '创建可执行文件：', 'outmode', ['createLib']);
-    executable.appendChild(h('span', 'mono', valueOf('outputDirectory') || ''));
+    executable.appendChild(h('span', 'mono output-path', valueOf('outputDirectory') || ''));
     sec.appendChild(executable);
     const checks = h('div', 'output-checks');
     ['debugInfo', 'createHex', 'browseInfo', 'createBatch'].forEach(function (id) { const node = checkField(id); if (node) checks.appendChild(node); });
     sec.appendChild(checks);
     sec.appendChild(h('div', 'divider'));
     const library = radioField('createLib', '创建库：', 'outmode', ['createExecutable']);
-    library.appendChild(h('span', 'mono', (valueOf('outputDirectory') || '') + (valueOf('outputName') || '') + '.lib'));
+    library.appendChild(h('span', 'mono output-path', (valueOf('outputDirectory') || '') + (valueOf('outputName') || '') + '.lib'));
     sec.appendChild(library);
     panel.appendChild(sec);
     return panel;
@@ -694,15 +719,23 @@
   function buildAsmPanel() {
     const panel = h('div', 'panel');
     panel.dataset.tab = 'asm';
-    panel.appendChild(v3Section('条件汇编控制符号', [
+    panel.appendChild(v3Section('Conditional Assembly', [
       v3Field('aDefine', 'Define'), v3Field('aUndefine', 'Undefine'),
     ]));
     const grid = h('div', 'check-grid two');
-    ['aRopi', 'aSplitLS', 'aRwpi', 'aUseXO', 'aThumb', 'aSurpInc', 'aNoWarn'].forEach(function (id) {
-      const node = checkField(id);
+    [
+      ['aRopi', 'Read-Only Position Independent', '生成只读段位置无关代码。'],
+      ['aSplitLS', 'Split Load and Store Multiple', '拆分 LDM/STM 多寄存器加载与存储。'],
+      ['aRwpi', 'Read-Write Position Independent', '生成读写段位置无关代码。'],
+      ['aUseXO', 'Use .xo File', '使用 .xo 目标文件。'],
+      ['aThumb', 'Thumb Mode', '使用 Thumb/Thumb-2 指令集。'],
+      ['aSurpInc', 'No Auto Includes', '不自动包含汇编器默认头文件。'],
+      ['aNoWarn', 'No Warnings', '关闭汇编器警告。'],
+    ].forEach(function (item) {
+      const node = tipCheck(item[0], item[1], item[2]);
       if (node) grid.appendChild(node);
     });
-    panel.appendChild(v3Section('语言 / 代码生成', [grid]));
+    panel.appendChild(v3Section('Language / Code Generation', [grid]));
     const path = v3Section('', [], 'path-card');
     const includeRow = h('div', 'path-row');
     includeRow.appendChild(h('label', null, 'Include Paths'));
@@ -752,10 +785,41 @@
     const row = h('div', 'path-row scatter');
     row.appendChild(h('label', null, 'Scatter File'));
     const ctl = h('div', 'ctl');
-    ctl.appendChild(buildControl(fieldOf('scatterFile')));
-    const browse = h('button', 'icon-btn', '…'); browse.type = 'button'; ctl.appendChild(browse);
-    const edit = h('button', 'icon-btn', 'Edit…'); edit.type = 'button'; ctl.appendChild(edit);
+    const holder = h('div', 'select-wrap scatter-select');
+    const host = h('div', 'ks-host');
+    holder.appendChild(host);
+    const current = String(valueOf('scatterFile') || '');
+    const files = (state.data.scatterFiles || []).slice();
+    if (current && files.indexOf(current) < 0) files.unshift(current);
+    const scatterSelect = window.KeilSelect.create(host, {
+      value: current,
+      options: files.map(function (file) { return { value: file, label: file || '(none)' }; }),
+      onChange: function (value) { setValue('scatterFile', value); },
+    });
+    if (!state.controls.scatterFile) state.controls.scatterFile = [];
+    state.controls.scatterFile.push(scatterSelect.control);
+    ctl.appendChild(holder);
+    const browse = h('button', 'icon-btn', '…');
+    browse.type = 'button';
+    browse.addEventListener('click', function () { api.postMessage({ type: 'browseScatter' }); });
+    ctl.appendChild(browse);
+    const edit = h('button', 'icon-btn', 'Edit…');
+    edit.type = 'button';
+    edit.addEventListener('click', function () { api.postMessage({ type: 'openFile', path: valueOf('scatterFile') || '' }); });
+    ctl.appendChild(edit);
     row.appendChild(ctl); row.appendChild(h('span')); scatter.appendChild(row);
+    const syncScatterEnabled = function () {
+      const checked = !!valueOf('umfTarg');
+      holder.style.opacity = checked ? '0.45' : '1';
+      holder.style.pointerEvents = checked ? 'none' : '';
+      browse.disabled = checked;
+      edit.disabled = checked;
+    };
+    if (useTarget) {
+      const input = useTarget.querySelector('input');
+      if (input) input.addEventListener('change', syncScatterEnabled);
+      syncScatterEnabled();
+    }
     const miscRow = h('div', 'path-row');
     miscRow.appendChild(h('label', null, 'Misc controls'));
     miscRow.appendChild(v3Input('linkerMisc'));
@@ -886,7 +950,7 @@
   function buildCPanel() {
     const panel = h('div', 'panel');
     panel.dataset.tab = 'c';
-    panel.appendChild(v3Section('预处理符号', [
+    panel.appendChild(v3Section('Preprocessor Symbols', [
       v3Field('cDefine'), v3Field('cUndefine'),
     ]));
     const grid = h('div', 'check-grid');
@@ -896,11 +960,24 @@
     const warn = v3Field('wLevel', 'Warnings');
     grid.appendChild(optim);
     grid.appendChild(warn);
-    ['optimTime', 'c99', 'gnu', 'oneElfS', 'splitLS', 'strict', 'enumInt', 'plainCh', 'ropi', 'rwpi', 'thumb', 'surpInc'].forEach(function (id) {
-      const node = checkField(id);
+    [
+      ['optimTime', 'Optimize for Time', '优先优化执行速度。'],
+      ['c99', 'C99 Mode', '启用 C99 语言特性。'],
+      ['gnu', 'GNU extensions', '启用 GNU 编译器扩展。'],
+      ['oneElfS', 'One ELF Section per Function', '每个函数单独生成一个 ELF 段。'],
+      ['splitLS', 'Split Load and Store Multiple', '拆分 LDM/STM 多寄存器加载与存储。'],
+      ['strict', 'Strict ANSI C', '严格按照 ANSI C 标准编译，不启用编译器扩展。'],
+      ['enumInt', 'Enum Container always int', '枚举类型始终使用 int 作为底层容器类型。'],
+      ['plainCh', 'Plain Char is Signed', '将 char 视为有符号类型。'],
+      ['ropi', 'Read-Only Position Independent', '生成只读段位置无关代码。'],
+      ['rwpi', 'Read-Write Position Independent', '生成读写段位置无关代码。'],
+      ['thumb', 'Thumb Mode', '使用 Thumb/Thumb-2 指令集。'],
+      ['surpInc', 'No Auto Includes', '不自动包含编译器默认头文件。'],
+    ].forEach(function (item) {
+      const node = tipCheck(item[0], item[1], item[2]);
       if (node) grid.appendChild(node);
     });
-    panel.appendChild(v3Section('语言 / 代码生成', [grid]));
+    panel.appendChild(v3Section('Language / Code Generation', [grid]));
     const path = v3Section('', [], 'path-card');
     const includeRow = h('div', 'path-row');
     includeRow.appendChild(h('label', null, 'Include Paths'));
@@ -976,6 +1053,11 @@
         const item = list.find(function (entry) { return entry.dll === value; });
         setValue('driverDll', value);
         if (item && item.index !== '') setValue('driverIndex', item.index);
+        const old = document.getElementById('debugOverlay');
+        if (old) {
+          old.remove();
+          app.appendChild(buildDebugDialog());
+        }
       },
     });
     if (!state.controls.driverDll) state.controls.driverDll = [];
@@ -1261,6 +1343,12 @@
     return group;
   }
 
+  function currentDebuggerName() {
+    const dll = String(valueOf('driverDll') || '').toLowerCase();
+    const entry = (state.data.debuggers || []).find(function (item) { return String(item.dll || '').toLowerCase() === dll; });
+    return entry ? entry.name : (dll ? dll.split(/[\\/]/).pop() : 'ST-Link Debugger');
+  }
+
   function buildDebugDialog() {
     state.driverBase = JSON.parse(JSON.stringify(state.driver));
     const overlay = h('div', 'debug-overlay');
@@ -1294,13 +1382,21 @@
 
     const dbgPanel = h('div', 'debug-panel active');
     dbgPanel.dataset.panel = 'debug';
-    dbgPanel.appendChild(debugGroup('调试适配器', [
-      debugSelect('单元', 'ST-Link', ['ST-Link', 'J-Link', 'ULINK2'], function () {}),
-      debugCheck('共享 ST-Link', false),
-      debugRow('序列号', (function () { const i = document.createElement('input'); i.value = '31FF6A064D55333940202343'; return i; }())),
-      (function () { const r = h('div', 'dbg-pair'); const a = document.createElement('input'); a.value = 'HW: V2.J37'; const b = document.createElement('input'); b.value = 'FW: V2.J37'; r.appendChild(a); r.appendChild(b); return r; }()),
-      debugCheck('启动时检查版本', true),
-    ]));
+    const currentUnit = currentDebuggerName();
+    const unitNames = (state.data.debuggers && state.data.debuggers.length ? state.data.debuggers.map(function (d) { return d.name; }) : ['ST-Link Debugger', 'J-LINK / J-TRACE Cortex', 'ULINK2/ME Cortex Debugger', 'CMSIS-DAP Debugger']);
+    const isStlink = /ST-Link/i.test(currentUnit);
+    const adapterChildren = [
+      debugSelect('单元', currentUnit, unitNames, function () {}),
+    ];
+    if (isStlink) {
+      adapterChildren.push(debugCheck('共享 ST-Link', false));
+      adapterChildren.push(debugRow('序列号', (function () { const i = document.createElement('input'); i.placeholder = 'ST-Link 序列号'; return i; }())));
+      adapterChildren.push((function () { const r = h('div', 'dbg-pair'); const a = document.createElement('input'); a.placeholder = 'HW 版本'; const b = document.createElement('input'); b.placeholder = 'FW 版本'; r.appendChild(a); r.appendChild(b); return r; }()));
+    } else {
+      adapterChildren.push(debugRow('接口', (function () { const i = document.createElement('input'); i.value = 'SWD'; return i; }())));
+    }
+    adapterChildren.push(debugCheck('启动时检查版本', true));
+    dbgPanel.appendChild(debugGroup('调试适配器', adapterChildren));
     dbgPanel.appendChild(debugGroup('目标通信', [
       debugSelect('端口', 'SW', ['SW', 'JTAG'], function () {}),
       debugCheck('SWD 多核', false),
@@ -1613,6 +1709,25 @@
         syncIncludePaths();
         refreshPathList();
       }
+    } else if (msg.type === 'folderPicked') {
+      const p = String(msg.path || '');
+      if (msg.kind === 'listing') {
+        setValue('optListingPath', p);
+        Array.prototype.forEach.call(app.querySelectorAll('.listing-path'), function (el) {
+          const suffix = /\.i$/.test(el.textContent) ? '*.i' : (/\.txt$/.test(el.textContent) ? '*.txt' : (/\.map$/.test(el.textContent) ? (valueOf('outputName') || 'project') + '.map' : '*.lst'));
+          el.textContent = '  ' + p + suffix;
+        });
+      } else {
+        setValue('outputDirectory', p);
+        Array.prototype.forEach.call(app.querySelectorAll('.output-path'), function (el) {
+          if (el.textContent.indexOf('.lib') >= 0) el.textContent = p + (valueOf('outputName') || '') + '.lib';
+          else el.textContent = p;
+        });
+      }
+    } else if (msg.type === 'scatterPicked') {
+      setValue('scatterFile', String(msg.path || ''));
+      const current = app.querySelector('.scatter-select .ks-value');
+      if (current) current.textContent = String(msg.path || '');
     } else if (msg.type === 'driverSaved') {
       if (msg.data) {
         state.data = msg.data;
