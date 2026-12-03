@@ -374,6 +374,67 @@
     const panel = h('div', 'panel');
     panel.dataset.tab = 'device';
     const inner = h('div', 'body-inner');
+    const browser = section('器件数据库', [], 'v3-card');
+    const search = document.createElement('input');
+    search.type = 'text';
+    search.className = 'device-search';
+    search.placeholder = '搜索器件、系列或 Pack…';
+    const list = h('div', 'device-list');
+    const meta = h('div', 'device-meta');
+    const body = h('div', 'device-browser');
+    body.appendChild(list);
+    body.appendChild(meta);
+    browser.appendChild(search);
+    browser.appendChild(body);
+    const devices = (state.data.devices || []).slice();
+    function packIdOf(device) {
+      const match = /^([^:]+)::([^@]+)@(.+)$/.exec(device.pack || '');
+      return match ? `${match[1]}.${match[2]}.${match[3]}` : device.pack || '';
+    }
+    function updateMeta(device) {
+      meta.textContent = '';
+      if (!device) {
+        meta.appendChild(h('div', 'device-meta-empty', '选择左侧器件查看 Pack 信息'));
+        return;
+      }
+      const title = h('div', 'device-meta-title', device.name);
+      meta.appendChild(title);
+      meta.appendChild(h('div', 'device-meta-line', device.vendor + ' · ' + (device.family || '') + (device.subFamily ? ' / ' + device.subFamily : '')));
+      meta.appendChild(h('div', 'device-meta-line', 'Pack: ' + device.pack));
+      meta.appendChild(h('div', 'device-meta-line', 'Flash: ' + (device.flash || '—') + '  ·  RAM: ' + (device.ram || '—')));
+      meta.appendChild(h('p', 'device-meta-desc', device.description || ''));
+    }
+    function selectDevice(device) {
+      setValue('device', device.name);
+      setValue('vendor', device.vendor);
+      const packField = fieldOf('packId');
+      if (packField) setValue('packId', packIdOf(device));
+      Array.prototype.forEach.call(list.children, function (row) {
+        row.classList.toggle('selected', row.dataset.device === device.name);
+      });
+      updateMeta(device);
+    }
+    function renderList() {
+      const query = search.value.trim().toLowerCase();
+      list.textContent = '';
+      const filtered = devices.filter(function (device) {
+        if (!query) return true;
+        return (device.name + ' ' + device.family + ' ' + device.subFamily + ' ' + device.pack).toLowerCase().indexOf(query) >= 0;
+      }).slice(0, 300);
+      filtered.forEach(function (device) {
+        const row = h('div', 'device-row' + (device.name === valueOf('device') ? ' selected' : ''));
+        row.dataset.device = device.name;
+        row.appendChild(h('b', null, device.name));
+        row.appendChild(h('span', null, device.family || ''));
+        row.addEventListener('click', function () { selectDevice(device); });
+        list.appendChild(row);
+      });
+      if (!filtered.length) list.appendChild(h('div', 'device-empty', '没有匹配器件'));
+    }
+    search.addEventListener('input', renderList);
+    renderList();
+    updateMeta(devices.find(function (device) { return device.name === valueOf('device'); }));
+    inner.appendChild(browser);
     const top = h('div', 'v3-two');
     top.appendChild(section('器件', [
       rowField('device'), rowField('vendor'), rowField('packId'), rowField('cpu'),

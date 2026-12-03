@@ -106,6 +106,7 @@ class OptionsPanel {
       sync: this.controller.getSyncInfo(),
       compilers: this.controller.getCompilers ? this.controller.getCompilers() : [],
       debuggers: this.controller.getDebuggers ? this.controller.getDebuggers() : [],
+      devices: this.controller.getDevices ? this.controller.getDevices() : [],
       projectDir: project.projDir,
       driverSetup,
     };

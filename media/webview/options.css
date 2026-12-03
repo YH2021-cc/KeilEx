@@ -294,6 +294,19 @@ body{background:radial-gradient(1100px 580px at 82% -18%,rgba(61,165,255,.06),tr
 .v3-code-grid .check{min-height:28px;font-size:10.5px}
 .v3-debugger-row{grid-template-columns:48px minmax(0,1fr) auto;gap:8px}
 .v3-indent{padding-left:24px;margin-top:-2px}
+.device-search{height:32px;margin-bottom:10px;background:#13181c;border:1px solid #333d46;border-radius:5px;color:#e1e8ee;padding:0 9px;font-family:var(--ui);font-size:11px;outline:none}
+.device-search:focus{border-color:var(--accent);box-shadow:0 0 0 1px rgba(61,165,255,.25)}
+.device-browser{display:grid;grid-template-columns:minmax(240px,.8fr) minmax(0,1.2fr);gap:14px;min-height:220px}
+.device-list{max-height:280px;overflow:auto;border:1px solid #2e3841;border-radius:6px;background:#13181c;padding:4px}
+.device-row{display:flex;align-items:center;justify-content:space-between;gap:8px;height:30px;padding:0 8px;border-radius:4px;color:#c3ced6;cursor:pointer;font-size:11px}
+.device-row span{color:#73808a;font-size:9.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.device-row:hover{background:#222a31;color:#fff}
+.device-row.selected{background:rgba(61,165,255,.14);color:#fff}
+.device-meta{border:1px solid #2f3942;border-radius:6px;background:#151a1e;padding:14px 15px;min-width:0}
+.device-meta-title{font-size:17px;font-weight:650;color:#fff;margin-bottom:7px}
+.device-meta-line{color:#9aa6b0;font-size:11px;line-height:1.65}
+.device-meta-desc{color:#8b96a0;font-size:10.5px;line-height:1.65;margin:12px 0 0}
+.device-meta-empty,.device-empty{color:#73808a;font-size:10.5px;padding:10px 8px}
 .v3-path-card .row{grid-template-columns:120px minmax(0,1fr)}
 .v3-path-row{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;align-items:start;margin:8px 0}
 .v3-path-row>label{padding-top:8px;font-size:11px;color:#9aa6b0;white-space:nowrap}
