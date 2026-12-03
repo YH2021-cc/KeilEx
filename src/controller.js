@@ -8,7 +8,6 @@ const { KeilProject } = require('./keil/project');
 const { KeilBuilder, detectUv4Path, countKeilProcesses } = require('./keil/builder');
 const { detectCompilers } = require('./keil/compilers');
 const { detectDebuggers } = require('./keil/debuggers');
-const { detectDevices } = require('./keil/packs');
 const { syncKeilIntelliSense } = require('./keil/intellisense');
 const { OptionsPanel } = require('./ui/optionsPanel');
 const { ItemsPanel } = require('./ui/itemsPanel');
@@ -47,7 +46,6 @@ class Controller {
     this.uv4Path = '';
     this.compilers = [];
     this.debuggers = [];
-    this.devices = [];
     this.keilRunning = false;
     this.building = false;
     this.currentBuilder = null;
@@ -121,13 +119,6 @@ class Controller {
       this.debuggers = detectDebuggers(this.uv4Path);
     }
     return this.debuggers || [];
-  }
-
-  getDevices() {
-    if (!this.devices || !this.devices.length) {
-      this.devices = detectDevices(this.uv4Path);
-    }
-    return this.devices || [];
   }
 
   t(key, ...args) {

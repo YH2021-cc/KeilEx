@@ -5,7 +5,6 @@ const { getOptionsData } = require('../src/keil/optionsSchema');
 const { strings } = require('../src/i18n');
 const { detectCompilers } = require('../src/keil/compilers');
 const { detectDebuggers } = require('../src/keil/debuggers');
-const { detectDevices } = require('../src/keil/packs');
 const { readDriverSetup } = require('../src/keil/driverSetup');
 const { optionsHtml, itemsHtml, sidebarHtml } = require('../src/ui/webviewHtml');
 
@@ -22,7 +21,6 @@ const { optionsHtml, itemsHtml, sidebarHtml } = require('../src/ui/webviewHtml')
     sync,
     compilers: detectCompilers('F:/KEIL/UV4/UV4.exe'),
     debuggers: detectDebuggers('F:/KEIL/UV4/UV4.exe'),
-    devices: detectDevices('F:/KEIL/UV4/UV4.exe'),
     projectDir: project.projDir,
     driverSetup: readDriverSetup(project, target),
   };
