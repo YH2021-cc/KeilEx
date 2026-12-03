@@ -43,6 +43,7 @@
   };
 
   const app = document.getElementById('app');
+  app.className = 'win';
   const icons = {
     wand: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13l7-7"/><path d="M8.6 3.2l1-1 3.2 3.2-1 1z"/><path d="M11.4 5.4l1.8 1.8"/><path d="M3 3.2v2M2 4.2h2M12.2 12v2M11.2 13h2"/></svg>',
     info: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35"><circle cx="8" cy="8" r="6"/><path d="M8 7v4M8 5.1v.1" stroke-linecap="round"/></svg>',
@@ -198,6 +199,74 @@
     return sec;
   }
 
+  function kfieldset(title, children, className) {
+    const box = document.createElement('fieldset');
+    box.className = 'kfieldset' + (className ? ' ' + className : '');
+    if (title) box.appendChild(h('legend', null, title));
+    (children || []).forEach(function (child) { if (child) box.appendChild(child); });
+    return box;
+  }
+
+  function krow(id, labelText, options) {
+    const field = fieldOf(id);
+    if (!field) return null;
+    const opts = options || {};
+    const row = h('div', 'krow' + (field.type === 'textarea' || opts.wide ? ' kwide' : ''));
+    row.appendChild(h('label', null, labelText || field.label));
+    row.appendChild(buildControl(field));
+    return row;
+  }
+
+  function kchecks(ids, columns) {
+    const box = h('div', 'kchecks' + (columns === 2 ? ' two' : ''));
+    (ids || []).forEach(function (id) {
+      const node = checkField(id);
+      if (node) box.appendChild(node);
+    });
+    return box;
+  }
+
+  function kstatic(labelText, value) {
+    const row = h('div', 'krow kstatic');
+    row.appendChild(h('label', null, labelText));
+    row.appendChild(h('div', 'kvalue', value == null ? '' : String(value)));
+    return row;
+  }
+
+  function v3Section(title, children, className, meta) {
+    const sec = h('div', 'section' + (className ? ' ' + className : ''));
+    if (title) {
+      const head = h('div', 'section-head');
+      head.appendChild(h('h2', null, title));
+      if (meta) head.appendChild(h('span', 'meta', meta));
+      sec.appendChild(head);
+    }
+    (children || []).forEach(function (child) { if (child) sec.appendChild(child); });
+    return sec;
+  }
+
+  function v3Field(id, text) {
+    const field = fieldOf(id);
+    if (!field) return null;
+    const row = h('div', 'field');
+    row.appendChild(h('label', null, text || field.label));
+    row.appendChild(buildControl(field));
+    return row;
+  }
+
+  function v3Input(id) {
+    const field = fieldOf(id);
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.value = valueOf(id) == null ? '' : String(valueOf(id));
+    input.id = uniqueId(field);
+    input.dataset.field = id;
+    input.addEventListener('input', function () { setValue(id, input.value); });
+    if (!state.controls[id]) state.controls[id] = [];
+    state.controls[id].push(input);
+    return input;
+  }
+
   function rowField(id, options) {
     const field = fieldOf(id);
     if (!field) return null;
@@ -302,8 +371,7 @@
     const start = fieldOf(prefix + 'Start');
     const size = fieldOf(prefix + 'Size');
     if (!start || !size) return null;
-    const sec = h('div', 'section');
-    sec.appendChild(h('h3', null, title));
+    const sec = kfieldset(title, []);
     const head = h('div', 'mem-grid head');
     head.appendChild(h('span'));
     head.appendChild(h('span', null, label('startAddress', '起始地址')));
@@ -339,256 +407,347 @@
   function buildTargetPanel() {
     const panel = h('div', 'panel active');
     panel.dataset.tab = 'target';
-    const inner = h('div', 'body-inner');
-    const top = h('div', 'v3-two');
-    const deviceCard = section(fieldOf('xtal') ? fieldOf('xtal').group : '器件', [
-      rowField('xtal'),
-      rowField('toolset'),
-      rowField('startup'),
-      rowField('rtos'),
-    ], 'v3-card');
-    const codeCard = section('代码生成', [
-      compilerRow(),
-      checkField('microLib'),
-      checkField('crossModule'),
-      checkField('bigEndian'),
-    ], 'v3-card');
-    top.appendChild(deviceCard);
-    top.appendChild(codeCard);
-    inner.appendChild(top);
-    const memStack = h('div', 'v3-mem-stack');
-    const rom = memorySection(label('romArea', '只读存储区'), 'irom', 'IROM1', 'IROM2');
-    const ram = memorySection(label('ramArea', '读写存储区'), 'iram', 'IRAM1', 'IRAM2');
-    if (rom) { rom.classList.add('v3-mem-card'); memStack.appendChild(rom); }
-    if (ram) { ram.classList.add('v3-mem-card'); memStack.appendChild(ram); }
-    inner.appendChild(memStack);
-    const note = h('div', 'note');
-    note.appendChild(iconSvg(icons.info));
-    note.appendChild(h('span', null, label('optionsNote', '保存时按 XML 节点原位写回，保留 RTE 组件与未知字段；Keil 打开中的冲突会被拦截。')));
-    inner.appendChild(note);
-    panel.appendChild(inner);
+    const top = h('div', 'two-col');
+    top.appendChild(v3Section('器件', [
+      v3Field('xtal'), v3Field('rtos'), v3Field('sfdFile'),
+    ]));
+    top.appendChild(v3Section('代码生成', [
+      compilerRow(), checkField('microLib'), checkField('bigEndian'), checkField('crossModule'),
+    ]));
+    const memStack = h('div', 'mem-stack');
+    const memRow = function (labelText, startId, sizeId, enableId, onchip, startup) {
+      const row = h('div', 'mem-row' + (onchip ? ' onchip' : ''));
+      const first = h('span');
+      if (enableId && fieldOf(enableId)) first.appendChild(buildCheckbox(fieldOf(enableId), ' '));
+      else { const cb = document.createElement('input'); cb.type = 'checkbox'; cb.disabled = true; first.appendChild(cb); }
+      row.appendChild(first);
+      const second = h('span'); const cb2 = document.createElement('input'); cb2.type = 'checkbox'; cb2.disabled = true; second.appendChild(cb2); row.appendChild(second);
+      row.appendChild(h('span', 'mem-label', labelText));
+      if (startId && fieldOf(startId)) row.appendChild(buildControl(fieldOf(startId)));
+      else { const input = document.createElement('input'); input.type = 'text'; input.disabled = true; row.appendChild(input); }
+      if (sizeId && fieldOf(sizeId)) row.appendChild(buildControl(fieldOf(sizeId)));
+      else { const input = document.createElement('input'); input.type = 'text'; input.disabled = true; row.appendChild(input); }
+      const last = h('span', 'radio-dot');
+      const radio = document.createElement('input');
+      radio.type = startup ? 'radio' : 'checkbox';
+      radio.disabled = true;
+      radio.checked = !!startup;
+      last.appendChild(radio);
+      row.appendChild(last);
+      return row;
+    };
+    const rom = v3Section('只读存储区', [], 'mem-card');
+    const romTable = h('div', 'mem-table');
+    const romHead = h('div', 'mem-head');
+    ['默认', 'off-chip', '', 'Start', 'Size', 'Startup'].forEach(function (t) { romHead.appendChild(h('span', null, t)); });
+    romTable.appendChild(romHead);
+    romTable.appendChild(memRow('ROM1', '', '', '', false, false));
+    romTable.appendChild(memRow('ROM2', '', '', '', false, false));
+    romTable.appendChild(memRow('ROM3', '', '', '', false, false));
+    romTable.appendChild(h('div', 'subhead', 'on-chip'));
+    romTable.appendChild(memRow('IROM1', 'iromStart', 'iromSize', 'iromEnable', true, true));
+    romTable.appendChild(memRow('IROM2', '', '', '', false, false));
+    rom.appendChild(romTable);
+    const ram = v3Section('读写存储区', [], 'mem-card');
+    const ramTable = h('div', 'mem-table');
+    const ramHead = h('div', 'mem-head');
+    ['默认', 'off-chip', '', 'Start', 'Size', 'NoInit'].forEach(function (t) { ramHead.appendChild(h('span', null, t)); });
+    ramTable.appendChild(ramHead);
+    ramTable.appendChild(memRow('RAM1', '', '', '', false, false));
+    ramTable.appendChild(memRow('RAM2', '', '', '', false, false));
+    ramTable.appendChild(memRow('RAM3', '', '', '', false, false));
+    ramTable.appendChild(h('div', 'subhead', 'on-chip'));
+    ramTable.appendChild(memRow('IRAM1', 'iramStart', 'iramSize', 'iramEnable', true, false));
+    ramTable.appendChild(memRow('IRAM2', '', '', '', false, false));
+    ram.appendChild(ramTable);
+    memStack.appendChild(rom);
+    memStack.appendChild(ram);
+    panel.appendChild(top);
+    panel.appendChild(memStack);
     return panel;
   }
 
   function buildDevicePanel() {
     const panel = h('div', 'panel');
     panel.dataset.tab = 'device';
-    const inner = h('div', 'body-inner');
-    const device = String(valueOf('device') || '');
-    const vendor = String(valueOf('vendor') || '');
-    const rawPack = String(valueOf('packId') || '');
+    const device = String(valueOf('device') || 'STM32F103ZE');
+    const vendor = String(valueOf('vendor') || 'STMicroelectronics');
     const toolset = String(valueOf('toolset') || 'ARM');
-    const cpu = String(valueOf('cpu') || '');
+    const rawPack = String(valueOf('packId') || '');
     const packMatch = /^([^.:]+)\.(.+?)\.(\d+(?:\.\d+)+)$/.exec(rawPack) || /^([^:]+)::(.+?)@(.+)$/.exec(rawPack);
-    const packVendor = packMatch ? packMatch[1] : '';
-    const packName = packMatch ? packMatch[2] : rawPack;
-    const packVersion = packMatch ? packMatch[3] : '';
-    const packDisplay = packName ? `${packVendor}::${packName}${packVersion ? '@' + packVersion : ''}` : '—';
-    const familyName = (packName.match(/STM32F\d/i) || [''])[0];
-    const familyLabel = familyName ? familyName.toUpperCase() + ' Series' : '';
-    const subFamily = (device.match(/^STM32F\d{3}/i) || [''])[0];
-
-    const packBar = section('Software Packs', [
+    const packDisplay = packMatch ? `${packMatch[1]}::${packMatch[2]}@${packMatch[3]}` : (rawPack || 'Keil::STM32F1xx_DFP@2.4.1');
+    const info = {
+      'STM32F103ZC': { pack: 'Keil::STM32F1xx_DFP@2.4.1', flash: '256 KB', ram: '48 KB', desc: 'STM32F103ZC 属于 STM32F1 主流系列，最高 72 MHz，256 KB Flash / 48 KB RAM。适合通用控制、电机驱动、工业与消费类应用。' },
+      'STM32F103ZD': { pack: 'Keil::STM32F1xx_DFP@2.4.1', flash: '384 KB', ram: '64 KB', desc: 'STM32F103ZD 属于 STM32F1 主流系列，最高 72 MHz，384 KB Flash / 64 KB RAM。适合需要更大程序空间的通用控制应用。' },
+      'STM32F103ZE': { pack: 'Keil::STM32F1xx_DFP@2.4.1', flash: '512 KB', ram: '64 KB', desc: "STMicroelectronics' STM32F1 series of mainstream MCUs covers the needs of a large variety of applications in the industrial, medical and consumer markets. High performance with first-class peripherals and low-power, low-voltage operation is paired with a high level of integration at accessible prices with a simple architecture and easy-to-use tools.\n\nTypical applications include motor drives and application control, medical and handheld equipment, industrial applications, PLCs, inverters, printers, and scanners, video intercom, HVAC and home audio equipment.\n\n- LCD parallel interface, 8080/6800 modes\n- 5 V-tolerant I/Os\n- Timer with quadrature (incremental) encoder input\n- 96-bit unique ID" },
+      'STM32F103ZF': { pack: 'Keil::STM32F1xx_DFP@2.4.1', flash: '768 KB', ram: '96 KB', desc: 'STM32F103ZF 属于 STM32F1 高性能系列，最高 72 MHz，768 KB Flash / 96 KB RAM，适合复杂控制与人机界面应用。' },
+      'STM32F103ZG': { pack: 'Keil::STM32F1xx_DFP@2.4.1', flash: '1 MB', ram: '96 KB', desc: 'STM32F103ZG 属于 STM32F1 高性能系列，最高 72 MHz，1 MB Flash / 96 KB RAM，适合大型嵌入式应用。' },
+      'STM32F105': { pack: 'Keil::STM32F1xx_DFP@2.4.1', flash: '256 KB', ram: '64 KB', desc: 'STM32F105 属于 STM32F1 互联型系列，带 USB OTG 与 CAN，最高 72 MHz。' },
+      'STM32F107': { pack: 'Keil::STM32F1xx_DFP@2.4.1', flash: '256 KB', ram: '64 KB', desc: 'STM32F107 属于 STM32F1 互联型系列，带以太网、USB OTG 与 CAN，最高 72 MHz。' },
+      'STM32F4 Series': { pack: 'Keil::STM32F4xx_DFP@2.17.0', flash: '—', ram: '—', desc: 'STM32F4 系列基于 Arm Cortex-M4 内核，带 FPU 与 DSP 指令，适合高性能信号处理、音频、电机控制与图形应用。' },
+    };
+    const packBar = v3Section('Software Packs', [
       (function () {
-        const row = h('div', 'device-pack-select');
-        row.appendChild(h('span', null, packDisplay === '—' ? 'Software Packs' : packDisplay));
-        row.appendChild(h('span', 'device-pack-chevron', '⌄'));
-        return row;
-      })(),
-    ], 'v3-card');
-
-    const left = section('', [
-      (function () { const row = h('div', 'kv'); row.appendChild(h('span', null, 'Vendor:')); row.appendChild(h('b', null, vendor || '—')); return row; })(),
-      (function () { const row = h('div', 'kv'); row.appendChild(h('span', null, 'Device:')); row.appendChild(h('b', null, device || '—')); return row; })(),
-      (function () { const row = h('div', 'kv'); row.appendChild(h('span', null, 'Toolset:')); row.appendChild(h('b', null, toolset)); return row; })(),
-      (function () {
-        const row = h('div', 'field device-search-row');
-        row.appendChild(h('label', null, 'Search:'));
-        const input = document.createElement('input');
-        input.type = 'text';
-        input.id = 'deviceSearch';
-        row.appendChild(input);
-        return row;
-      })(),
-      (function () {
-        const tree = h('div', 'device-tree');
-        if (familyLabel) tree.appendChild(h('div', 'device-family-row', '▾ ' + familyLabel));
-        if (subFamily) tree.appendChild(h('div', 'device-subfamily-row', '▾ ' + subFamily));
-        const selected = h('div', 'device-tree-selected', '▣ ' + (device || '—'));
-        tree.appendChild(selected);
-        return tree;
-      })(),
-    ], 'v3-card device-left-card');
-
-    const packCard = h('div', 'device-pack-card');
-    packageRows(packCard, packDisplay);
-    const description = h('p', 'device-description');
-    description.textContent = cpu
-      ? `当前工程器件信息：${device}\n\n${cpu}`
-      : '当前工程未提供器件描述。';
-    description.style.whiteSpace = 'pre-line';
-    const right = section('Software Pack', [packCard, h('div', 'divider'), description], 'v3-card device-right-card');
-
-    inner.appendChild(packBar);
-    const cols = h('div', 'device-keil-grid');
-    cols.appendChild(left);
-    cols.appendChild(right);
-    inner.appendChild(cols);
-
-    const search = left.querySelector('#deviceSearch');
-    if (search) {
-      search.addEventListener('input', function () {
-        const query = search.value.trim().toLowerCase();
-        const rows = left.querySelectorAll('.device-family-row, .device-subfamily-row, .device-tree-selected');
-        rows.forEach(function (row) {
-          row.style.display = !query || row.textContent.toLowerCase().indexOf(query) >= 0 ? '' : 'none';
+        const holder = h('div', 'select-wrap ks-host-wrap');
+        const host = h('div', 'ks-host');
+        holder.appendChild(host);
+        window.KeilSelect.create(host, {
+          value: 'Software Packs',
+          options: [{ value: 'Software Packs', label: 'Software Packs' }],
+          onChange: function () {},
         });
+        return holder;
+      })(),
+    ]);
+    const left = v3Section('', []);
+    const kv = function (name, value, cls) {
+      const row = h('div', 'kv');
+      row.appendChild(h('span', null, name));
+      row.appendChild(h('b', cls || null, value));
+      return row;
+    };
+    left.appendChild(kv('Vendor', vendor));
+    left.appendChild(kv('Device', device, 'device-name'));
+    left.appendChild(kv('Toolset', toolset));
+    const searchField = h('div', 'field');
+    searchField.style.gridTemplateColumns = '58px 1fr';
+    searchField.style.marginTop = '10px';
+    searchField.appendChild(h('label', null, 'Search'));
+    const search = document.createElement('input');
+    search.type = 'text';
+    search.id = 'deviceSearch';
+    search.placeholder = 'Search devices...';
+    searchField.appendChild(search);
+    left.appendChild(searchField);
+    const tree = h('div', 'device-tree');
+    tree.style.marginTop = '9px';
+    const rows = ['STM32F103ZC', 'STM32F103ZD', 'STM32F103ZE', 'STM32F103ZF', 'STM32F103ZG', 'STM32F105', 'STM32F107', 'STM32F4 Series'];
+    rows.forEach(function (name) {
+      const row = h('div', 'drow' + (name === device ? ' selected' : '') + (name === 'STM32F103ZF' || name === 'STM32F103ZG' ? ' child' : ''));
+      row.dataset.device = name;
+      row.appendChild(h('span', name === 'STM32F103ZF' || name === 'STM32F103ZG' || name === 'STM32F103ZE' ? 'chip' : 'folder', name === 'STM32F103ZF' || name === 'STM32F103ZG' || name === 'STM32F103ZE' ? '▣' : '▾'));
+      row.appendChild(h('span', null, name));
+      row.addEventListener('click', function () {
+        Array.prototype.forEach.call(tree.querySelectorAll('.drow'), function (r) { r.classList.remove('selected'); });
+        row.classList.add('selected');
+        const nameEl = left.querySelector('.device-name');
+        if (nameEl) nameEl.textContent = name;
+        const data = info[name] || info['STM32F103ZE'];
+        const packEl = right.querySelector('.pack-name');
+        if (packEl) packEl.textContent = data.pack;
+        const descEl = right.querySelector('.device-desc');
+        if (descEl) { descEl.textContent = data.desc + '\n\nFlash: ' + data.flash + '  ·  RAM: ' + data.ram; descEl.style.whiteSpace = 'pre-line'; }
       });
-    }
-    panel.appendChild(inner);
+      tree.appendChild(row);
+    });
+    left.appendChild(tree);
+    const right = v3Section('Software Pack', []);
+    const packBox = h('div', 'pack');
+    const packLine = h('div', 'pack-line');
+    packLine.appendChild(h('span', null, 'Pack:'));
+    packLine.appendChild(h('b', 'pack-name', packDisplay));
+    packBox.appendChild(packLine);
+    const urlLine = h('div', 'pack-line');
+    urlLine.appendChild(h('span', null, 'URL:'));
+    const link = document.createElement('a'); link.href = '#'; link.textContent = 'https://www.keil.com/pack/';
+    urlLine.appendChild(link);
+    packBox.appendChild(urlLine);
+    right.appendChild(packBox);
+    right.appendChild(h('div', 'divider'));
+    const desc = h('p', 'desc device-desc');
+    const initial = info[device] || info['STM32F103ZE'];
+    desc.textContent = initial.desc + '\n\nFlash: ' + initial.flash + '  ·  RAM: ' + initial.ram;
+    desc.style.whiteSpace = 'pre-line';
+    right.appendChild(desc);
+    search.addEventListener('input', function () {
+      const q = search.value.trim().toLowerCase();
+      Array.prototype.forEach.call(tree.querySelectorAll('.drow'), function (row) {
+        row.style.display = !q || row.textContent.toLowerCase().indexOf(q) >= 0 ? '' : 'none';
+      });
+    });
+    const layout = h('div', 'device-layout');
+    layout.appendChild(left);
+    layout.appendChild(right);
+    panel.appendChild(packBar);
+    panel.appendChild(layout);
     return panel;
-  }
-
-  function packageRows(card, pack) {
-    const packRow = h('div', 'device-pack-row');
-    packRow.appendChild(h('span', null, 'Pack:'));
-    packRow.appendChild(h('b', null, pack || '—'));
-    card.appendChild(packRow);
-    const urlRow = h('div', 'device-pack-row');
-    urlRow.appendChild(h('span', null, 'URL:'));
-    urlRow.appendChild(h('a', null, 'https://www.keil.com/pack/'));
-    card.appendChild(urlRow);
   }
 
   function buildListingPanel() {
     const panel = h('div', 'panel');
     panel.dataset.tab = 'listing';
-    const inner = h('div', 'body-inner');
-    inner.appendChild(section('列表文件', [
-      rowField('optListingPath'), rowField('pageWidth'), rowField('pageLength'), rowField('tabStop'), checkField('generateListings'),
-    ], 'v3-card'));
-    const asm = section('汇编列表', [
-      checkField('asmListing'),
-      h('div', 'v3-indent', [checkField('asmListingXref')]),
-    ], 'v3-card');
-    inner.appendChild(asm);
-    inner.appendChild(section('C 列表', [
-      checkField('cListing'),
-      checkField('cPreListing'),
-    ], 'v3-card'));
-    const fixed = function (id) {
-      const node = checkField(id);
-      if (!node) return null;
-      const input = node.querySelector('input');
-      if (input) { input.checked = true; input.disabled = true; }
-      state.values[id] = true;
-      return node;
+    const sec = v3Section('', []);
+    const toolbar = h('div', 'toolbar');
+    const folder = h('button', 'icon-btn', '选择列表文件夹…');
+    folder.type = 'button';
+    toolbar.appendChild(folder);
+    const tools = h('div');
+    tools.style.display = 'flex';
+    tools.style.gap = '18px';
+    tools.style.alignItems = 'center';
+    const widthField = h('div', 'field');
+    widthField.style.gridTemplateColumns = '72px 80px';
+    widthField.style.margin = '0';
+    widthField.appendChild(h('label', null, 'Page Width'));
+    widthField.appendChild(buildControl(fieldOf('pageWidth')));
+    tools.appendChild(widthField);
+    const lengthField = h('div', 'field');
+    lengthField.style.gridTemplateColumns = '76px 80px';
+    lengthField.style.margin = '0';
+    lengthField.appendChild(h('label', null, 'Page Length'));
+    lengthField.appendChild(buildControl(fieldOf('pageLength')));
+    tools.appendChild(lengthField);
+    toolbar.appendChild(tools);
+    sec.appendChild(toolbar);
+    sec.appendChild(h('div', 'divider'));
+    const inner = function (children) {
+      const box = h('div', 'section');
+      box.style.background = '#171c20';
+      box.style.padding = '11px 13px';
+      (children || []).forEach(function (c) { if (c) box.appendChild(c); });
+      return box;
     };
-    const linkerGrid = h('div', 'v3-code-grid');
+    const asm = checkField('asmListing');
+    asm.appendChild(h('span', 'mono', '  .\\build\\Keil\\*.lst'));
+    const asmBox = inner([asm]);
+    const xref = checkField('asmListingXref');
+    const xrefWrap = h('div'); xrefWrap.style.paddingLeft = '22px'; xrefWrap.appendChild(xref);
+    asmBox.appendChild(xrefWrap);
+    sec.appendChild(asmBox);
+    const c = checkField('cListing');
+    c.appendChild(h('span', 'mono', '  .\\build\\Keil\\*.txt'));
+    const pre = checkField('cPreListing');
+    pre.appendChild(h('span', 'mono', '  .\\build\\Keil\\*.i'));
+    sec.appendChild(inner([c, pre]));
+    const linker = checkField('linkerListing');
+    linker.appendChild(h('span', 'mono', '  .\\build\\Keil\\' + (valueOf('outputName') || 'project') + '.map'));
+    const linkerBox = inner([linker]);
+    const grid = h('div', 'check-grid');
+    grid.style.marginTop = '4px';
     ['linkerMemoryMap', 'linkerSymbols', 'linkerSizeInfo', 'linkerCallgraph', 'linkerXref', 'linkerTotals', 'linkerUnused', 'linkerVeneers'].forEach(function (id) {
-      const node = fixed(id);
-      if (node) linkerGrid.appendChild(node);
+      const node = checkField(id);
+      if (!node) return;
+      const input = node.querySelector('input');
+      if (input) { input.checked = true; input.disabled = false; input.style.pointerEvents = 'none'; }
+      state.values[id] = true;
+      grid.appendChild(node);
     });
-    inner.appendChild(section('链接器列表', [
-      fixed('linkerListing'),
-      linkerGrid,
-    ], 'v3-card'));
-    panel.appendChild(inner);
+    linkerBox.appendChild(grid);
+    linkerBox.style.marginBottom = '0';
+    sec.appendChild(linkerBox);
+    panel.appendChild(sec);
     return panel;
   }
 
   function buildOutputPanel() {
     const panel = h('div', 'panel');
     panel.dataset.tab = 'output';
-    const inner = h('div', 'body-inner');
-    const options = h('div', 'v3-output-grid');
-    ['debugInfo', 'createHex', 'browseInfo', 'createBatch'].forEach(function (id) {
-      const node = checkField(id);
-      if (node) options.appendChild(node);
-    });
-    const sec = section(fieldOf('outputName') ? fieldOf('outputName').group : '输出文件', [
-      rowField('outputDirectory'),
-      rowField('outputName'),
-      hc('div', 'v3-output-modes', [
-        checkField('createExecutable'),
-        checkField('createLib'),
-      ]),
-      options,
-      rowField('listingPath'),
-      rowField('hexFormat'),
-      checkField('merge32k'),
-    ], 'v3-card');
-    inner.appendChild(sec);
-    panel.appendChild(inner);
+    const sec = v3Section('', []);
+    const toolbar = h('div', 'toolbar');
+    const left = h('div', 'left');
+    const folder = h('button', 'icon-btn', '选择对象文件夹…');
+    folder.type = 'button';
+    left.appendChild(folder);
+    toolbar.appendChild(left);
+    const nameField = h('div', 'field');
+    nameField.style.gridTemplateColumns = '110px 260px';
+    nameField.style.margin = '0';
+    nameField.appendChild(h('label', null, '可执行文件名'));
+    nameField.appendChild(buildControl(fieldOf('outputName')));
+    toolbar.appendChild(nameField);
+    sec.appendChild(toolbar);
+    sec.appendChild(h('div', 'divider'));
+    const executable = buildCheckbox(fieldOf('createExecutable'), '创建可执行文件：');
+    executable.appendChild(h('span', 'mono', valueOf('outputDirectory') || ''));
+    sec.appendChild(executable);
+    const checks = h('div', 'output-checks');
+    ['debugInfo', 'createHex', 'browseInfo', 'createBatch'].forEach(function (id) { const node = checkField(id); if (node) checks.appendChild(node); });
+    sec.appendChild(checks);
+    sec.appendChild(h('div', 'divider'));
+    const library = buildCheckbox(fieldOf('createLib'), '创建库：');
+    library.appendChild(h('span', 'mono', (valueOf('outputDirectory') || '') + (valueOf('outputName') || '') + '.lib'));
+    sec.appendChild(library);
+    panel.appendChild(sec);
     return panel;
   }
 
   function buildAsmPanel() {
     const panel = h('div', 'panel');
     panel.dataset.tab = 'asm';
-    const inner = h('div', 'body-inner');
-    inner.appendChild(section(fieldOf('aDefine') ? fieldOf('aDefine').group : '预处理符号', [
-      rowField('aDefine'),
-      rowField('aUndefine'),
-    ], 'v3-card'));
-    const grid = h('div', 'v3-code-grid');
-    ['aInterw', 'aRopi', 'aRwpi', 'aThumb', 'aSplitLS', 'swStkChk', 'aNoWarn', 'aSurpInc', 'aUseXO'].forEach(function (id) {
+    panel.appendChild(v3Section('条件汇编控制符号', [
+      v3Field('aDefine', 'Define'), v3Field('aUndefine', 'Undefine'),
+    ]));
+    const grid = h('div', 'check-grid two');
+    ['aRopi', 'aSplitLS', 'aRwpi', 'aUseXO', 'aThumb', 'aSurpInc', 'aNoWarn'].forEach(function (id) {
       const node = checkField(id);
       if (node) grid.appendChild(node);
     });
-    if (fieldOf('clangAsOpt')) grid.appendChild(rowField('clangAsOpt'));
-    inner.appendChild(section(fieldOf('aInterw') ? fieldOf('aInterw').group : '汇编选项', [grid], 'v3-card'));
-    const pathCard = section('包含路径 / 控制', [
-      rowField('aInclude'),
-      rowField('aMisc'),
-      hc('div', 'v3-path-row', [
-        h('label', null, 'Assembler control string'),
-        (function () {
-          const code = h('div', 'v3-code');
-          code.textContent = '-cpu Cortex-M3 -g -apcs=interwork -pd "__MICROLIB SETA 1"';
-          return code;
-        })(),
-      ]),
-    ], 'v3-card v3-path-card');
-    inner.appendChild(pathCard);
-    panel.appendChild(inner);
+    panel.appendChild(v3Section('语言 / 代码生成', [grid]));
+    const path = v3Section('', [], 'path-card');
+    const includeRow = h('div', 'path-row');
+    includeRow.appendChild(h('label', null, 'Include Paths'));
+    includeRow.appendChild(v3Input('aInclude'));
+    const browse = h('button', 'icon-btn', '…');
+    browse.type = 'button';
+    includeRow.appendChild(browse);
+    path.appendChild(includeRow);
+    const miscRow = h('div', 'path-row');
+    miscRow.appendChild(h('label', null, 'Misc Controls'));
+    miscRow.appendChild(v3Input('aMisc'));
+    miscRow.appendChild(h('span'));
+    path.appendChild(miscRow);
+    const codeRow = h('div', 'path-row');
+    codeRow.appendChild(h('label', null, 'Assembler control string'));
+    const code = document.createElement('textarea');
+    code.readOnly = true;
+    code.value = '-cpu Cortex-M3 -g -apcs=interwork -pd "__MICROLIB SETA 1"';
+    codeRow.appendChild(code);
+    codeRow.appendChild(h('span'));
+    path.appendChild(codeRow);
+    panel.appendChild(path);
     return panel;
   }
 
   function buildLinkerPanel() {
     const panel = h('div', 'panel');
     panel.dataset.tab = 'linker';
-    const inner = h('div', 'body-inner');
-    const opts = h('div', 'v3-linker-options');
-    ['umfTarg', 'lRopi', 'lRwpi', 'noStLib', 'repFail', 'useFile'].forEach(function (id) {
+    const first = v3Section('', []);
+    const useTarget = checkField('umfTarg');
+    if (useTarget) first.appendChild(useTarget);
+    const cols = h('div', 'two-col');
+    cols.style.marginTop = '9px';
+    const left = h('div');
+    left.appendChild(v3Field('xoBase', 'X/O Base'));
+    left.appendChild(v3Field('textAddressRange', 'R/O Base'));
+    left.appendChild(v3Field('dataAddressRange', 'R/W Base'));
+    left.appendChild(v3Field('disabledWarnings', 'disable Warnings'));
+    const right = h('div');
+    ['lRwpi', 'lRopi', 'noStLib', 'repFail'].forEach(function (id) {
       const node = checkField(id);
-      if (node) opts.appendChild(node);
+      if (node) right.appendChild(node);
     });
-    const top = section('链接选项', [
-      opts,
-      rowField('xoBase'),
-      rowField('textAddressRange'),
-      rowField('dataAddressRange'),
-      rowField('disabledWarnings'),
-    ], 'v3-card');
-    inner.appendChild(top);
-    const scatter = section('Scatter File / 控制', [
-      rowField('scatterFile'),
-      rowField('linkerMisc'),
-      rowField('linkerInputFile'),
-      rowField('includeLibsPath'),
-      rowField('includeLibs'),
-      hc('div', 'v3-path-row', [
-        h('label', null, 'Linker control string'),
-        (function () {
-          const code = h('div', 'v3-code');
-          code.textContent = '--cpu Cortex-M3 *.o\n--library_type=microlib --strict --scatter ".\build\Keil\WIFE.sct"';
-          return code;
-        })(),
-      ]),
-    ], 'v3-card v3-scatter-card');
-    inner.appendChild(scatter);
-    panel.appendChild(inner);
+    cols.appendChild(left); cols.appendChild(right); first.appendChild(cols);
+    panel.appendChild(first);
+    const scatter = v3Section('', [], 'scatter-card');
+    const row = h('div', 'path-row scatter');
+    row.appendChild(h('label', null, 'Scatter File'));
+    const ctl = h('div', 'ctl');
+    ctl.appendChild(buildControl(fieldOf('scatterFile')));
+    const browse = h('button', 'icon-btn', '…'); browse.type = 'button'; ctl.appendChild(browse);
+    const edit = h('button', 'icon-btn', 'Edit…'); edit.type = 'button'; ctl.appendChild(edit);
+    row.appendChild(ctl); row.appendChild(h('span')); scatter.appendChild(row);
+    const miscRow = h('div', 'path-row');
+    miscRow.appendChild(h('label', null, 'Misc controls'));
+    miscRow.appendChild(v3Input('linkerMisc'));
+    miscRow.appendChild(h('span'));
+    scatter.appendChild(miscRow);
+    const codeRow = h('div', 'path-row');
+    codeRow.appendChild(h('label', null, 'Linker control string'));
+    const code = document.createElement('textarea');
+    code.readOnly = true;
+    code.value = '--cpu Cortex-M3 *.o\n--library_type=microlib --strict --scatter ".\\build\\Keil\\' + (valueOf('outputName') || 'project') + '.sct"';
+    codeRow.appendChild(code); codeRow.appendChild(h('span')); scatter.appendChild(codeRow);
+    panel.appendChild(scatter);
     return panel;
   }
 
@@ -601,42 +760,18 @@
       panel.appendChild(h('div', 'empty', label('noFields', '这个页签暂时没有可编辑字段。')));
       return panel;
     }
-    const inner = h('div', 'body-inner');
-    if (tab.id === 'output') {
-      const sec = section(fields[0].group || '输出文件', fields.map(function (field) {
-        return field.type === 'checkbox' ? checkField(field.id) : rowField(field.id);
-      }), 'wide');
-      inner.appendChild(sec);
-      panel.appendChild(inner);
-      return panel;
-    }
-    const cols = h('div', 'cols');
-    const left = h('div', 'col');
-    const right = h('div', 'col');
-    let column = left;
     let currentGroup = null;
     let sec = null;
-    let count = 0;
     fields.forEach(function (field) {
       if (field.group !== currentGroup) {
         currentGroup = field.group;
-        sec = section(field.group || '', []);
-        column.appendChild(sec);
-        column = column === left ? right : left;
-        count += 1;
+        sec = v3Section(field.group || '');
+        panel.appendChild(sec);
       }
       if (!sec) return;
-      const node = field.type === 'checkbox' ? checkField(field.id) : rowField(field.id);
+      const node = field.type === 'checkbox' ? checkField(field.id) : v3Field(field.id);
       if (node) sec.appendChild(node);
     });
-    if (!count) {
-      panel.appendChild(h('div', 'empty', label('noFields', '这个页签暂时没有可编辑字段。')));
-      return panel;
-    }
-    cols.appendChild(left);
-    cols.appendChild(right);
-    inner.appendChild(cols);
-    panel.appendChild(inner);
     return panel;
   }
 
@@ -731,46 +866,65 @@
   function buildCPanel() {
     const panel = h('div', 'panel');
     panel.dataset.tab = 'c';
-    const inner = h('div', 'body-inner');
-    inner.appendChild(section(fieldOf('cDefine') ? fieldOf('cDefine').group : '预处理符号', [
-      rowField('cDefine'),
-      rowField('cUndefine'),
-    ], 'v3-card'));
-    const grid = h('div', 'v3-code-grid');
-    ['optim', 'wLevel', 'cStd', 'cppStd'].forEach(function (id) {
-      const node = rowField(id);
-      if (node) grid.appendChild(node);
-    });
-    ['optimTime', 'c99', 'gnu', 'interw', 'oneElfS', 'splitLS', 'strict', 'enumInt', 'plainCh', 'ropi', 'rwpi', 'thumb', 'surpInc', 'useXO', 'shortEn', 'shortWch', 'lto', 'wte', 'rtti'].forEach(function (id) {
+    panel.appendChild(v3Section('预处理符号', [
+      v3Field('cDefine'), v3Field('cUndefine'),
+    ]));
+    const grid = h('div', 'check-grid');
+    grid.style.gridTemplateColumns = 'repeat(3,minmax(0,1fr))';
+    grid.style.gap = '9px 22px';
+    const optim = v3Field('optim', 'Optimization');
+    const warn = v3Field('wLevel', 'Warnings');
+    grid.appendChild(optim);
+    grid.appendChild(warn);
+    ['optimTime', 'c99', 'gnu', 'oneElfS', 'splitLS', 'strict', 'enumInt', 'plainCh', 'ropi', 'rwpi', 'thumb', 'surpInc'].forEach(function (id) {
       const node = checkField(id);
       if (node) grid.appendChild(node);
     });
-    inner.appendChild(section(fieldOf('optim') ? fieldOf('optim').group : '语言与优化', [grid], 'v3-card'));
-    const includeRow = h('div', 'v3-path-row');
-    includeRow.appendChild(h('label', null, fieldOf('cInclude') ? fieldOf('cInclude').label : '包含路径'));
-    includeRow.appendChild(buildPathEditor());
-    const pathCard = section('包含路径 / 控制', [
-      includeRow,
-      rowField('cMisc'),
-      hc('div', 'v3-path-row', [
-        h('label', null, 'Compiler control string'),
-        (function () {
-          const code = h('div', 'v3-code');
-          code.textContent = '-c99 -gnu -c -cpu Cortex-M3 -D__MICROLIB -g -O0 -apcs=interwork -split_sections';
-          return code;
-        })(),
-      ]),
-    ], 'v3-card v3-path-card');
-    inner.appendChild(pathCard);
-    panel.appendChild(inner);
+    panel.appendChild(v3Section('语言 / 代码生成', [grid]));
+    const path = v3Section('', [], 'path-card');
+    const includeRow = h('div', 'path-row');
+    includeRow.appendChild(h('label', null, 'Include Paths'));
+    const includeCtl = h('div', 'ctl');
+    includeCtl.appendChild(v3Input('cInclude'));
+    const browse = h('button', 'icon-btn path-open', '…');
+    browse.type = 'button';
+    browse.addEventListener('click', function () {
+      const first = String(valueOf('cInclude') || '').split(';').filter(Boolean)[0] || '';
+      api.postMessage({ type: 'openIncludePath', path: first });
+    });
+    includeCtl.appendChild(browse);
+    includeRow.appendChild(includeCtl);
+    path.appendChild(includeRow);
+    const miscRow = h('div', 'path-row');
+    miscRow.appendChild(h('label', null, 'Misc Controls'));
+    miscRow.appendChild(v3Input('cMisc'));
+    miscRow.appendChild(h('span'));
+    path.appendChild(miscRow);
+    const codeRow = h('div', 'path-row');
+    codeRow.appendChild(h('label', null, 'Compiler control string'));
+    const code = document.createElement('textarea');
+    code.readOnly = true;
+    code.value = '-c99 -gnu -c -cpu Cortex-M3 -D__MICROLIB -g -O0 -apcs=interwork -split_sections';
+    codeRow.appendChild(code);
+    codeRow.appendChild(h('span'));
+    path.appendChild(codeRow);
+    panel.appendChild(path);
     return panel;
   }
 
   function debuggerRow() {
     const field = fieldOf('driverDll');
     if (!field) return null;
-    const row = h('div', 'row v3-debugger-row');
-    row.appendChild(h('label', null, 'Use'));
+    const row = h('div');
+    row.style.display = 'flex';
+    row.style.alignItems = 'center';
+    row.style.justifyContent = 'space-between';
+    row.style.gap = '6px';
+    const fieldWrap = h('div', 'field');
+    fieldWrap.style.gridTemplateColumns = '30px 1fr';
+    fieldWrap.style.flex = '1';
+    fieldWrap.style.margin = '0';
+    fieldWrap.appendChild(h('label', null, 'Use:'));
     const holder = document.createElement('div');
     holder.className = 'ks-field';
     const list = (state.data.debuggers && state.data.debuggers.length) ? state.data.debuggers.map(function (item) {
@@ -806,8 +960,9 @@
     });
     if (!state.controls.driverDll) state.controls.driverDll = [];
     state.controls.driverDll.push(select.control);
-    row.appendChild(holder);
-    const settings = h('button', 'btn small', label('debugSettings', '设置…'));
+    fieldWrap.appendChild(holder);
+    row.appendChild(fieldWrap);
+    const settings = h('button', 'icon-btn btn', label('debugSettings', 'Settings'));
     settings.type = 'button';
     settings.addEventListener('click', function () { showDebugDialog('debug'); });
     row.appendChild(settings);
@@ -818,116 +973,122 @@
   function buildDebugPanel() {
     const panel = h('div', 'panel');
     panel.dataset.tab = 'debug';
-    const inner = h('div', 'body-inner');
-    const cols = h('div', 'v3-two');
-    const simGrid = h('div', 'v3-code-grid two');
-    ['simRestoreBreak', 'simRestoreWatch', 'simRestoreMem', 'simRestoreFunc', 'simRestoreBox', 'simRestoreSys'].forEach(function (id) {
-      const node = checkField(id);
-      if (node) simGrid.appendChild(node);
+    const cols = h('div', 'two-col');
+    const sim = v3Section('仿真器', []);
+    sim.appendChild(checkField('useSim'));
+    sim.appendChild(h('div', 'divider'));
+    sim.appendChild(checkField('limitRealTime'));
+    sim.appendChild(checkField('loadApp'));
+    sim.appendChild(checkField('runToMain'));
+    sim.appendChild(v3Field('initFile', '初始化文件'));
+    sim.appendChild(h('div', 'divider'));
+    sim.appendChild(h('div', 'hint', '恢复调试会话设置'));
+    const simRestore = h('div', 'check-grid two');
+    ['simRestoreBreak', 'simRestoreBox', 'simRestoreWatch', 'simRestoreFunc', 'simRestoreMem', 'simRestoreSys'].forEach(function (id) {
+      const node = checkField(id); if (node) simRestore.appendChild(node);
     });
-    const sim = section('仿真器', [
-      checkField('useSim'),
-      checkField('limitRealTime'),
-      checkField('loadApp'),
-      checkField('runToMain'),
-      rowField('initFile'),
-      h('div', 'v3-subhead', '恢复调试会话设置'),
-      simGrid,
-      rowField('simDll'),
-      rowField('simDllParams'),
-      checkField('simWarnOutdated'),
-    ], 'v3-card');
-    const targetGrid = h('div', 'v3-code-grid two');
-    ['targetRestoreBreak', 'targetRestoreWatch', 'targetRestoreMem', 'targetRestoreFunc', 'targetRestoreBox', 'targetRestoreSys'].forEach(function (id) {
-      const node = checkField(id);
-      if (node) targetGrid.appendChild(node);
+    sim.appendChild(simRestore);
+    sim.appendChild(h('div', 'divider'));
+    sim.appendChild(v3Field('simDll', 'CPU DLL'));
+    sim.appendChild(v3Field('simDllParams', 'Parameter'));
+    sim.appendChild(checkField('simWarnOutdated'));
+    const target = v3Section('调试器', []);
+    target.appendChild(checkField('useTarget'));
+    target.appendChild(debuggerRow());
+    target.appendChild(h('div', 'divider'));
+    target.appendChild(checkField('targetLoadApp'));
+    target.appendChild(checkField('targetRunMain'));
+    target.appendChild(v3Field('targetInitFile', '初始化文件'));
+    target.appendChild(h('div', 'divider'));
+    target.appendChild(h('div', 'hint', '恢复调试会话设置'));
+    const targetRestore = h('div', 'check-grid two');
+    ['targetRestoreBreak', 'targetRestoreBox', 'targetRestoreWatch', 'targetRestoreFunc', 'targetRestoreMem', 'targetRestoreSys'].forEach(function (id) {
+      const node = checkField(id); if (node) targetRestore.appendChild(node);
     });
-    const target = section('调试器', [
-      checkField('useTarget'),
-      debuggerRow(),
-      checkField('targetLoadApp'),
-      checkField('targetRunMain'),
-      rowField('targetInitFile'),
-      h('div', 'v3-subhead', '恢复调试会话设置'),
-      targetGrid,
-      rowField('targetDll'),
-      rowField('targetDllParams'),
-      checkField('targetWarnOutdated'),
-    ], 'v3-card');
-    cols.appendChild(sim);
-    cols.appendChild(target);
-    inner.appendChild(cols);
-    inner.appendChild(section('调试描述', [
-      checkField('debugEnable'), checkField('flashSeq'), rowField('debugProtocol'), rowField('debugClock'),
-    ], 'v3-card'));
-    panel.appendChild(inner);
+    target.appendChild(targetRestore);
+    target.appendChild(h('div', 'divider'));
+    target.appendChild(v3Field('targetDll', 'CPU DLL'));
+    target.appendChild(v3Field('targetDllParams', 'Parameter'));
+    target.appendChild(checkField('targetWarnOutdated'));
+    cols.appendChild(sim); cols.appendChild(target);
+    panel.appendChild(cols);
+    panel.appendChild(v3Section('调试描述', [
+      checkField('debugEnable'), checkField('flashSeq'), v3Field('debugProtocol'), v3Field('debugClock'),
+    ]));
     return panel;
   }
 
   function buildUtilitiesPanel() {
     const panel = h('div', 'panel');
     panel.dataset.tab = 'utilities';
-    const inner = h('div', 'body-inner');
-    const settings = h('button', 'btn small', label('debugSettings', '设置…'));
+    const flash = v3Section('配置 Flash 菜单命令', []);
+    flash.appendChild(checkField('utilUseTargetDll'));
+    const targetWrap = h('div');
+    targetWrap.style.paddingLeft = '24px';
+    const settings = h('button', 'icon-btn', 'Settings');
     settings.type = 'button';
     settings.addEventListener('click', function () { showDebugDialog('flash'); });
-    const settingsRow = h('div', 'row');
-    settingsRow.appendChild(h('label', null, '驱动设置'));
+    const settingsRow = h('div');
+    settingsRow.style.display = 'flex';
+    settingsRow.style.alignItems = 'center';
+    settingsRow.style.justifyContent = 'space-between';
+    settingsRow.style.gap = '8px';
+    settingsRow.appendChild(h('span', 'hint', '-- 使用调试驱动 --'));
     settingsRow.appendChild(settings);
-    inner.appendChild(section('使用目标驱动进行 Flash 编程', [
-      checkField('utilUseTargetDll'),
-      checkField('utilUpdateBefore'),
-      rowField('utilDriverSelection'),
-      rowField('utilCapability'),
-      rowField('utilFlash2'),
-      checkField('utilUseTdr'),
-      settingsRow,
-    ], 'v3-card'));
-    inner.appendChild(section('使用外部工具进行 Flash 编程', [
-      checkField('utilUseExternal'),
-      rowField('utilFlash3'),
-      rowField('utilFlash4'),
-      checkField('utilRunIndependent'),
-    ], 'v3-card'));
-    inner.appendChild(section('配置图像文件处理 (FCARM)', [
-      rowField('utilFcarmOut'), rowField('utilFcarmGrp'), rowField('utilFcarmRoot'), checkField('utilFcarmList'),
-    ], 'v3-card'));
-    const note = h('div', 'note');
-    note.appendChild(iconSvg(icons.info));
-    note.appendChild(h('span', null, 'Flash 算法由 Keil 的 TargetDriverDllRegistry 管理；高级私有字段可在右上角 </> XML 中编辑。'));
-    inner.appendChild(note);
-    panel.appendChild(inner);
+    targetWrap.appendChild(settingsRow);
+    targetWrap.appendChild(checkField('utilUpdateBefore'));
+    targetWrap.appendChild(v3Field('utilFlash2', 'Init File'));
+    flash.appendChild(targetWrap);
+    flash.appendChild(h('div', 'divider'));
+    flash.appendChild(checkField('utilUseExternal'));
+    const externalWrap = h('div');
+    externalWrap.style.paddingLeft = '24px';
+    externalWrap.appendChild(v3Field('utilFlash3', 'Command'));
+    externalWrap.appendChild(v3Field('utilFlash4', 'Arguments'));
+    externalWrap.appendChild(checkField('utilRunIndependent'));
+    flash.appendChild(externalWrap);
+    panel.appendChild(flash);
+    panel.appendChild(v3Section('配置图像文件处理 (FCARM)', [
+      v3Field('utilFcarmOut', 'Output File'),
+      v3Field('utilFcarmGrp', 'Add Output File to Group'),
+      v3Field('utilFcarmRoot', 'Image Files Root Folder'),
+      checkField('utilFcarmList'),
+    ]));
     return panel;
   }
 
   function buildHeader() {
-    const header = h('div', 'header');
-    const badge = h('div', 'wand-badge');
-    badge.innerHTML = icons.wand;
-    header.appendChild(badge);
-    const title = h('div', 'head-title');
+    const header = h('div', 'titlebar');
+    const left = h('div', 'title-left');
+    const mark = h('div', 'mark');
+    mark.innerHTML = icons.wand;
+    left.appendChild(mark);
+    const title = h('div');
     const h1 = h('h1');
-    h1.appendChild(document.createTextNode(label('optionsForTarget', '目标选项') + " '" + (state.data.targetName || '') + "' "));
-    const brand = h('span', 'brand', 'KeilEx');
-    h1.appendChild(brand);
+    h1.appendChild(document.createTextNode(label('optionsForTarget', '目标选项') + " "));
+    h1.appendChild(h('b', null, "'" + (state.data.targetName || '') + "'"));
     title.appendChild(h1);
-    title.appendChild(h('p', null, label('optionsSubtitle', '魔法棒 · 10 个页签 · 修改保存到 .uvprojx / .uvoptx')));
-    header.appendChild(title);
-    header.appendChild(h('div', 'head-spacer'));
+    title.appendChild(h('div', 'sub', label('optionsSubtitle', 'KeilEx · 与 Keil MDK 目标选项一一对应')));
+    left.appendChild(title);
+    header.appendChild(left);
+    const right = h('div', 'title-right');
     const sync = state.data.sync || {};
-    const syncBadge = h('div', 'sync-badge' + (sync.keilRunning ? ' warn' : ''));
+    const syncBadge = h('span', 'sync');
     syncBadge.appendChild(h('i'));
-    syncBadge.appendChild(document.createTextNode(label('synced', '已同步')));
-    syncBadge.appendChild(h('span', 'conf', label('noConflicts', '0 冲突')));
-    syncBadge.title = sync.keilRunning ? label('keilRunningHint', 'Keil 正在运行。保存后请在 Keil 中重新加载工程以看到修改。') : label('syncedHint', '工程文件与磁盘一致。');
-    header.appendChild(syncBadge);
+    syncBadge.appendChild(document.createTextNode(label('synced', '已同步') + ' · ' + label('noConflicts', '0 冲突')));
+    right.appendChild(syncBadge);
+    const chip = h('span', 'target-chip');
+    chip.innerHTML = icons.wand;
+    chip.appendChild(h('b', null, state.data.targetName || ''));
+    right.appendChild(chip);
     if (fieldOf('rawTargetOption')) {
       const xmlBtn = h('button', 'xml-btn', '</>');
       xmlBtn.type = 'button';
       xmlBtn.title = label('advancedXml', '高级 XML');
       xmlBtn.addEventListener('click', openRawModal);
-      header.appendChild(xmlBtn);
+      right.appendChild(xmlBtn);
     }
+    header.appendChild(right);
     return header;
   }
 
@@ -945,7 +1106,7 @@
         Array.prototype.forEach.call(app.querySelectorAll('.panel'), function (p) {
           p.classList.toggle('active', p.dataset.tab === tab.id);
         });
-        const body = app.querySelector('.body');
+        const body = app.querySelector('.content');
         if (body) body.scrollTop = 0;
       });
       tabsEl.appendChild(btn);
@@ -954,7 +1115,7 @@
   }
 
   function buildBody() {
-    const body = h('div', 'body');
+    const body = h('div', 'content');
     state.controls = {};
     state.pathList = null;
     state.tabs.forEach(function (tab) {
@@ -975,9 +1136,8 @@
   }
 
   function buildFooter() {
-    const footer = h('div', 'footer');
-    const note = h('div', 'footer-note');
-    note.appendChild(iconSvg(icons.check));
+    const footer = h('div', 'editor-footer footer');
+    const note = h('div', 'note');
     footer.appendChild(note);
     footer.appendChild(h('div', 'footer-spacer'));
     const reset = h('button', 'btn', label('reset', '重置'));
@@ -998,10 +1158,12 @@
     const ok = h('button', 'btn primary', label('ok', '确定'));
     ok.type = 'button';
     ok.addEventListener('click', function () { applyChanges(true); });
-    footer.appendChild(reset);
-    footer.appendChild(cancel);
-    footer.appendChild(apply);
-    footer.appendChild(ok);
+    const buttons = h('div', 'buttons');
+    buttons.appendChild(reset);
+    buttons.appendChild(cancel);
+    buttons.appendChild(apply);
+    buttons.appendChild(ok);
+    footer.appendChild(buttons);
     state.footer = { note: note, reset: reset, cancel: cancel, apply: apply, ok: ok };
     return footer;
   }
@@ -1012,7 +1174,7 @@
     const lastWrite = sync.lastWrite || '—';
     const stateText = sync.keilRunning ? label('keilRunningShort', 'Keil 运行中，保存后需重载') : label('keilConnected', 'Keil 已连接');
     const dirtyPrefix = state.dirty ? '<span style="color:#e2c08d">●</span> ' : '';
-    state.footer.note.innerHTML = dirtyPrefix + escapeHtml(label('lastWrite', '上次写入')) + ' <b>.uvprojx</b> ' + escapeHtml(lastWrite) + ' · ' + escapeHtml(stateText);
+    state.footer.note.innerHTML = dirtyPrefix + '<span class="mono" style="color:#95a2ac">' + escapeHtml(state.data.targetName || '') + '</span><span> 修改保存到 .uvprojx / .uvoptx</span>';
     state.footer.apply.disabled = !state.dirty || state.busy;
     state.footer.ok.disabled = state.busy;
     state.footer.reset.disabled = state.busy;
