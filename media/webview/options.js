@@ -1102,7 +1102,15 @@
     panel.dataset.tab = 'utilities';
     const flash = v3Section('配置 Flash 菜单命令', []);
     const targetRadio = radioField('utilUseTargetDll', 'Use Target Driver for Flash Programming', 'flashmode', ['utilUseExternal']);
-    flash.appendChild(targetRadio);
+    const useDebug = tipCheck('utilUseTdr', 'Use Debug Driver', '使用调试驱动进行 Flash 编程。');
+    const targetTop = h('div');
+    targetTop.style.display = 'flex';
+    targetTop.style.alignItems = 'center';
+    targetTop.style.justifyContent = 'space-between';
+    targetTop.style.gap = '8px';
+    targetTop.appendChild(targetRadio);
+    if (useDebug) targetTop.appendChild(useDebug);
+    flash.appendChild(targetTop);
     const targetWrap = h('div');
     targetWrap.style.paddingLeft = '24px';
     const debugRow = h('div');
@@ -1116,8 +1124,6 @@
     settings.addEventListener('click', function () { showDebugDialog('flash'); });
     debugRow.appendChild(settings);
     targetWrap.appendChild(debugRow);
-    const useDebug = tipCheck('utilUseTdr', 'Use Debug Driver', '使用调试驱动进行 Flash 编程。');
-    if (useDebug) targetWrap.appendChild(useDebug);
     targetWrap.appendChild(tipCheck('utilUpdateBefore', 'Update Target before Debugging', '调试前更新目标 Flash。'));
     const initField = h('div', 'field');
     initField.appendChild(h('label', null, 'Init File'));
