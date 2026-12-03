@@ -312,6 +312,24 @@ body{background:radial-gradient(1100px 580px at 82% -18%,rgba(61,165,255,.06),tr
 .device-meta-line{color:#9aa6b0;font-size:11px;line-height:1.65}
 .device-meta-desc{color:#8b96a0;font-size:10.5px;line-height:1.65;margin:12px 0 0}
 .device-meta-empty,.device-empty{color:#73808a;font-size:10.5px;padding:10px 8px}
+.device-pack-select{height:34px;display:flex;align-items:center;justify-content:space-between;padding:0 10px;border:1px solid #3b454e;border-radius:6px;background:#13181c;color:#dbe5ec;font-size:11.5px}
+.device-pack-chevron{color:#8e9ba5}
+.device-keil-grid{display:grid;grid-template-columns:1fr 1fr;gap:13px;align-items:start}
+.device-left-card .kv{grid-template-columns:65px minmax(0,1fr);gap:8px;min-height:30px}
+.device-left-card .kv span,.device-left-card .kv b{font-size:11px}
+.device-search-row{grid-template-columns:65px minmax(0,1fr);margin:12px 0 8px}
+.device-search-row label{font-size:11px;color:#9aa6b0}
+.device-search-row input{height:30px;background:#13181c;border:1px solid #3b454e;border-radius:5px;color:#e1e8ee;padding:0 8px;font-family:var(--ui);font-size:11px}
+.device-left-card .device-tree{max-height:250px}
+.device-family-row,.device-subfamily-row,.device-tree-selected{display:flex;align-items:center;min-height:28px;padding:0 8px;border-radius:4px;font-size:11px;color:#c3ced6}
+.device-family-row{color:#9fd0f5;font-weight:600}
+.device-subfamily-row{padding-left:22px;color:#8796a1;font-size:10.5px}
+.device-tree-selected{margin-left:4px;background:rgba(61,165,255,.14);color:#fff;font-weight:600}
+.device-pack-card{border:1px solid #2f3942;border-radius:6px;background:#151a1e;padding:12px 13px}
+.device-pack-row{display:grid;grid-template-columns:46px minmax(0,1fr);gap:8px;align-items:center;min-height:28px;font-size:11px}
+.device-pack-row span{color:#7d8993}.device-pack-row b{color:#dbe5ec;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.device-pack-row a{color:#65baff;text-decoration:none;font-size:11px}
+.device-description{color:#8e9aa4;font-size:10.5px;line-height:1.65;margin:0;min-height:100px}
 .v3-path-card .row{grid-template-columns:120px minmax(0,1fr)}
 .v3-path-row{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;align-items:start;margin:8px 0}
 .v3-path-row>label{padding-top:8px;font-size:11px;color:#9aa6b0;white-space:nowrap}

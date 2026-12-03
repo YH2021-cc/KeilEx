@@ -374,19 +374,90 @@
     const panel = h('div', 'panel');
     panel.dataset.tab = 'device';
     const inner = h('div', 'body-inner');
-    const top = h('div', 'v3-two');
-    top.appendChild(section('器件', [
-      rowField('device'), rowField('vendor'), rowField('packId'), rowField('cpu'),
-    ], 'v3-card'));
-    top.appendChild(section('调试资源', [
-      rowField('flashDriver'), rowField('sfdFile'), rowField('registerFile'), rowField('deviceId'),
-    ], 'v3-card'));
-    inner.appendChild(top);
-    inner.appendChild(section('环境', [
-      checkField('useEnv'), rowField('binPath'), rowField('targetIncludePath'), rowField('libPath'),
-    ], 'v3-card'));
+    const device = String(valueOf('device') || '');
+    const vendor = String(valueOf('vendor') || '');
+    const rawPack = String(valueOf('packId') || '');
+    const toolset = String(valueOf('toolset') || 'ARM');
+    const cpu = String(valueOf('cpu') || '');
+    const packMatch = /^([^.:]+)\.(.+?)\.(\d+(?:\.\d+)+)$/.exec(rawPack) || /^([^:]+)::(.+?)@(.+)$/.exec(rawPack);
+    const packVendor = packMatch ? packMatch[1] : '';
+    const packName = packMatch ? packMatch[2] : rawPack;
+    const packVersion = packMatch ? packMatch[3] : '';
+    const packDisplay = packName ? `${packVendor}::${packName}${packVersion ? '@' + packVersion : ''}` : '—';
+    const familyName = (packName.match(/STM32F\d/i) || [''])[0];
+    const familyLabel = familyName ? familyName.toUpperCase() + ' Series' : '';
+    const subFamily = (device.match(/^STM32F\d{3}/i) || [''])[0];
+
+    const packBar = section('Software Packs', [
+      (function () {
+        const row = h('div', 'device-pack-select');
+        row.appendChild(h('span', null, packDisplay === '—' ? 'Software Packs' : packDisplay));
+        row.appendChild(h('span', 'device-pack-chevron', '⌄'));
+        return row;
+      })(),
+    ], 'v3-card');
+
+    const left = section('', [
+      (function () { const row = h('div', 'kv'); row.appendChild(h('span', null, 'Vendor:')); row.appendChild(h('b', null, vendor || '—')); return row; })(),
+      (function () { const row = h('div', 'kv'); row.appendChild(h('span', null, 'Device:')); row.appendChild(h('b', null, device || '—')); return row; })(),
+      (function () { const row = h('div', 'kv'); row.appendChild(h('span', null, 'Toolset:')); row.appendChild(h('b', null, toolset)); return row; })(),
+      (function () {
+        const row = h('div', 'field device-search-row');
+        row.appendChild(h('label', null, 'Search:'));
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.id = 'deviceSearch';
+        row.appendChild(input);
+        return row;
+      })(),
+      (function () {
+        const tree = h('div', 'device-tree');
+        if (familyLabel) tree.appendChild(h('div', 'device-family-row', '▾ ' + familyLabel));
+        if (subFamily) tree.appendChild(h('div', 'device-subfamily-row', '▾ ' + subFamily));
+        const selected = h('div', 'device-tree-selected', '▣ ' + (device || '—'));
+        tree.appendChild(selected);
+        return tree;
+      })(),
+    ], 'v3-card device-left-card');
+
+    const packCard = h('div', 'device-pack-card');
+    packageRows(packCard, packDisplay);
+    const description = h('p', 'device-description');
+    description.textContent = cpu
+      ? `当前工程器件信息：${device}\n\n${cpu}`
+      : '当前工程未提供器件描述。';
+    description.style.whiteSpace = 'pre-line';
+    const right = section('Software Pack', [packCard, h('div', 'divider'), description], 'v3-card device-right-card');
+
+    inner.appendChild(packBar);
+    const cols = h('div', 'device-keil-grid');
+    cols.appendChild(left);
+    cols.appendChild(right);
+    inner.appendChild(cols);
+
+    const search = left.querySelector('#deviceSearch');
+    if (search) {
+      search.addEventListener('input', function () {
+        const query = search.value.trim().toLowerCase();
+        const rows = left.querySelectorAll('.device-family-row, .device-subfamily-row, .device-tree-selected');
+        rows.forEach(function (row) {
+          row.style.display = !query || row.textContent.toLowerCase().indexOf(query) >= 0 ? '' : 'none';
+        });
+      });
+    }
     panel.appendChild(inner);
     return panel;
+  }
+
+  function packageRows(card, pack) {
+    const packRow = h('div', 'device-pack-row');
+    packRow.appendChild(h('span', null, 'Pack:'));
+    packRow.appendChild(h('b', null, pack || '—'));
+    card.appendChild(packRow);
+    const urlRow = h('div', 'device-pack-row');
+    urlRow.appendChild(h('span', null, 'URL:'));
+    urlRow.appendChild(h('a', null, 'https://www.keil.com/pack/'));
+    card.appendChild(urlRow);
   }
 
   function buildListingPanel() {
