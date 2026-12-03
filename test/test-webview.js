@@ -39,10 +39,15 @@ async function main() {
     assert.strictEqual(await page.$eval('.tab.active', (el) => el.dataset.tab), 'target', 'target tab active');
     assert((await page.$$eval('.row, .check', (els) => els.length)) > 0, 'fields rendered');
     const compilerText = await page.$eval('#compilerSelect', (el) => el.textContent);
-    assert(compilerText.includes('ARMCC'), 'ARM compiler choices');
+    assert(compilerText.includes('Use default compiler version') || compilerText.includes('ARMCC'), 'ARM compiler choices');
     await page.click('#compilerSelect');
-    assert.strictEqual(await page.$$eval('.ks-menu.open .ks-option', (els) => els.length), 2, 'compiler menu opens');
-    await page.click('.ks-menu.open .ks-option:nth-child(2)');
+    const compilerOptions = await page.$$eval('.ks-menu.open .ks-option', (els) => els.map((el) => el.textContent));
+    assert(compilerOptions.length >= 2, 'compiler menu opens');
+    assert(compilerOptions.some((text) => text.includes('Use default compiler version 5')), 'default compiler option');
+    await page.evaluate(() => {
+      const option = Array.from(document.querySelectorAll('.ks-menu.open .ks-option')).find((el) => el.textContent.includes('ARMCLANG'));
+      if (option) option.click();
+    });
     assert((await page.$eval('#compilerSelect .ks-value', (el) => el.textContent)).includes('ARMCLANG'), 'compiler selected');
     await page.click('.xml-btn');
     assert.strictEqual(await page.$eval('#rawOverlay', (el) => el.classList.contains('show')), true, 'raw XML modal');

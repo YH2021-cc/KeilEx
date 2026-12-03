@@ -191,31 +191,71 @@
     row.appendChild(h('label', null, field.label));
     const holder = document.createElement('div');
     holder.className = 'ks-field';
-    const list = (state.data.compilers || []).slice();
+    const kindOf = function (c) {
+      return /ARMCLANG|clang/i.test(String((c && c.kind) || (c && c.value) || '')) ? 'ARMCLANG' : 'ARMCC';
+    };
+    const exact = (state.data.compilers || []).slice();
     const current = String(valueOf('compiler') || '');
-    if (current && !list.some(function (c) { return c.value === current; })) {
-      list.push({ value: current, label: compilerLabel(current) });
+    if (current && !exact.some(function (c) { return c.value === current; })) {
+      exact.push({ value: current, label: compilerLabel(current), kind: kindOf({ value: current }) });
     }
-    if (!list.length) list.push({ value: current, label: compilerLabel(current) || '—' });
+    exact.sort(function (a, b) {
+      const ak = kindOf(a) === 'ARMCLANG' ? 0 : 1;
+      const bk = kindOf(b) === 'ARMCLANG' ? 0 : 1;
+      return ak - bk;
+    });
+    const armclang = exact.find(function (c) { return kindOf(c) === 'ARMCLANG'; });
+    const armcc = exact.find(function (c) { return kindOf(c) === 'ARMCC'; });
+    const options = [];
+    if (armclang) {
+      options.push({
+        value: '__default_armclang__',
+        label: 'Use default compiler version 6',
+        description: '自动选择本机 ARM Compiler 6',
+        real: armclang.value,
+        kind: 'ARMCLANG',
+      });
+    }
+    if (armcc) {
+      options.push({
+        value: '__default_armcc__',
+        label: 'Use default compiler version 5',
+        description: '自动选择本机 ARM Compiler 5',
+        real: armcc.value,
+        kind: 'ARMCC',
+      });
+    }
+    exact.forEach(function (c) {
+      options.push({
+        value: String(c.value),
+        label: c.label || compilerLabel(c.value),
+        description: kindOf(c) === 'ARMCLANG' ? 'Arm Compiler 6 · 已安装' : '经典 ARM Compiler · 已安装',
+        badge: kindOf(c),
+        badgeKind: kindOf(c) === 'ARMCLANG' ? 'armclang' : 'armcc',
+        kind: kindOf(c),
+        real: c.value,
+      });
+    });
+    if (!options.length) options.push({ value: current, label: compilerLabel(current) || '—', real: current, kind: 'ARMCC' });
+    const currentKind = kindOf({ value: current });
+    const currentDefault = options.find(function (o) { return o.value === '__default_' + currentKind.toLowerCase() + '__'; });
+    const displayValue = currentDefault ? currentDefault.value : (current || options[0].value);
+    if (!current && currentDefault) state.values.compiler = currentDefault.real;
     const select = window.KeilSelect.create(holder, {
       id: 'compilerSelect',
-      value: current || (list[0] && list[0].value) || '',
-      options: list.map(function (c) {
-        const kind = /clang/i.test(String(c.value || '')) || /ARMCLANG/i.test(String(c.kind || '')) ? 'ARMCLANG' : 'ARMCC';
-        return {
-          value: String(c.value),
-          label: c.label || compilerLabel(c.value),
-          description: kind === 'ARMCLANG' ? 'Arm Compiler 6 · 更严格的标准检查' : '经典 ARM Compiler · 当前工程',
-          badge: kind,
-          badgeKind: kind === 'ARMCLANG' ? 'armclang' : 'armcc',
-        };
-      }),
-      onChange: function (next) { setValue('compiler', next); },
+      value: displayValue,
+      options: options,
+      onChange: function (next) {
+        const chosen = options.find(function (o) { return o.value === next; });
+        const actual = chosen && chosen.real ? chosen.real : next;
+        state.values.compiler = actual;
+        markDirty();
+      },
     });
     if (!state.controls.compiler) state.controls.compiler = [];
     state.controls.compiler.push(select.control);
     row.appendChild(holder);
-    row.appendChild(h('div', 'hint', label('compilerHint', '从 Keil 安装目录读取可用编译器；切换后写入 pCCUsed 和 uAC6。')));
+    row.appendChild(h('div', 'hint', label('compilerHint', '自动识别本机已安装的 ARMCC / ARMCLANG；默认项会选择对应版本，切换后写入 pCCUsed 和 uAC6。')));
     return row;
   }
 

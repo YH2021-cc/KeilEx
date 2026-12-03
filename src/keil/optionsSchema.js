@@ -58,7 +58,7 @@ function f(id, tab, group, zh, en, type, source, path, extra = {}) {
 }
 
 const optimOptions = [
-  { value: '0', zh: '默认', en: 'Default' },
+  { value: '0', zh: '<default>', en: '<default>' },
   { value: '1', zh: 'Level 0 (-O0)', en: 'Level 0 (-O0)' },
   { value: '2', zh: 'Level 1 (-O1)', en: 'Level 1 (-O1)' },
   { value: '3', zh: 'Level 2 (-O2)', en: 'Level 2 (-O2)' },
@@ -66,9 +66,9 @@ const optimOptions = [
 ];
 
 const warningOptions = [
-  { value: '0', zh: '不显示警告', en: 'No warnings' },
-  { value: '1', zh: '显示警告', en: 'Warnings' },
-  { value: '2', zh: '全部警告', en: 'All warnings' },
+  { value: '0', zh: '<unspecified>', en: '<unspecified>' },
+  { value: '1', zh: 'No Warnings', en: 'No Warnings' },
+  { value: '2', zh: 'All Warnings', en: 'All Warnings' },
 ];
 
 const cStdOptions = [
