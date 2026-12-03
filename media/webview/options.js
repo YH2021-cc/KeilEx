@@ -267,6 +267,26 @@
     return input;
   }
 
+  function radioField(id, text, name, others) {
+    const field = fieldOf(id);
+    const label = h('label', 'check');
+    const input = document.createElement('input');
+    input.type = 'radio';
+    input.name = name;
+    input.checked = !!valueOf(id);
+    input.id = uniqueId(field);
+    input.dataset.field = id;
+    input.addEventListener('change', function () {
+      setValue(id, true);
+      (others || []).forEach(function (other) { setValue(other, false); });
+    });
+    if (!state.controls[id]) state.controls[id] = [];
+    state.controls[id].push(input);
+    label.appendChild(input);
+    label.appendChild(document.createTextNode(' ' + text));
+    return label;
+  }
+
   function rowField(id, options) {
     const field = fieldOf(id);
     if (!field) return null;
@@ -657,14 +677,14 @@
     toolbar.appendChild(nameField);
     sec.appendChild(toolbar);
     sec.appendChild(h('div', 'divider'));
-    const executable = buildCheckbox(fieldOf('createExecutable'), '创建可执行文件：');
+    const executable = radioField('createExecutable', '创建可执行文件：', 'outmode', ['createLib']);
     executable.appendChild(h('span', 'mono', valueOf('outputDirectory') || ''));
     sec.appendChild(executable);
     const checks = h('div', 'output-checks');
     ['debugInfo', 'createHex', 'browseInfo', 'createBatch'].forEach(function (id) { const node = checkField(id); if (node) checks.appendChild(node); });
     sec.appendChild(checks);
     sec.appendChild(h('div', 'divider'));
-    const library = buildCheckbox(fieldOf('createLib'), '创建库：');
+    const library = radioField('createLib', '创建库：', 'outmode', ['createExecutable']);
     library.appendChild(h('span', 'mono', (valueOf('outputDirectory') || '') + (valueOf('outputName') || '') + '.lib'));
     sec.appendChild(library);
     panel.appendChild(sec);
@@ -975,7 +995,7 @@
     panel.dataset.tab = 'debug';
     const cols = h('div', 'two-col');
     const sim = v3Section('仿真器', []);
-    sim.appendChild(checkField('useSim'));
+    sim.appendChild(radioField('useSim', '使用仿真器', 'debugmode', ['useTarget']));
     sim.appendChild(h('div', 'divider'));
     sim.appendChild(checkField('limitRealTime'));
     sim.appendChild(checkField('loadApp'));
@@ -993,7 +1013,7 @@
     sim.appendChild(v3Field('simDllParams', 'Parameter'));
     sim.appendChild(checkField('simWarnOutdated'));
     const target = v3Section('调试器', []);
-    target.appendChild(checkField('useTarget'));
+    target.appendChild(radioField('useTarget', '使用目标驱动', 'debugmode', ['useSim']));
     target.appendChild(debuggerRow());
     target.appendChild(h('div', 'divider'));
     target.appendChild(checkField('targetLoadApp'));
@@ -1022,7 +1042,7 @@
     const panel = h('div', 'panel');
     panel.dataset.tab = 'utilities';
     const flash = v3Section('配置 Flash 菜单命令', []);
-    flash.appendChild(checkField('utilUseTargetDll'));
+    flash.appendChild(radioField('utilUseTargetDll', '使用目标驱动进行 Flash 编程', 'flashmode', ['utilUseExternal']));
     const targetWrap = h('div');
     targetWrap.style.paddingLeft = '24px';
     const settings = h('button', 'icon-btn', 'Settings');
@@ -1040,7 +1060,7 @@
     targetWrap.appendChild(v3Field('utilFlash2', 'Init File'));
     flash.appendChild(targetWrap);
     flash.appendChild(h('div', 'divider'));
-    flash.appendChild(checkField('utilUseExternal'));
+    flash.appendChild(radioField('utilUseExternal', '使用外部工具进行 Flash 编程', 'flashmode', ['utilUseTargetDll']));
     const externalWrap = h('div');
     externalWrap.style.paddingLeft = '24px';
     externalWrap.appendChild(v3Field('utilFlash3', 'Command'));
