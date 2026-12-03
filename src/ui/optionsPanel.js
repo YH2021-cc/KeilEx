@@ -238,6 +238,22 @@ class OptionsPanel {
       }
       return;
     }
+    if (msg.type === 'browseFile') {
+      const uris = await vscode.window.showOpenDialog({
+        canSelectMany: false,
+        canSelectFiles: true,
+        canSelectFolders: false,
+        title: msg.kind === 'command'
+          ? (this.language === 'en' ? 'Select external tool' : '选择外部工具')
+          : (this.language === 'en' ? 'Select init file' : '选择初始化文件'),
+      });
+      if (uris && uris[0]) {
+        const project = this.controller.getProject();
+        const rel = project ? path.relative(project.projDir, uris[0].fsPath).replace(/\//g, '\\') : uris[0].fsPath;
+        this.panel.webview.postMessage({ type: 'filePicked', kind: msg.kind, path: rel });
+      }
+      return;
+    }
     if (msg.type === 'browseScatter') {
       const uris = await vscode.window.showOpenDialog({
         canSelectMany: false,

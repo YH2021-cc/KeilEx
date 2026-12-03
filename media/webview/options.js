@@ -452,10 +452,29 @@
     ]));
     const cpuText = String(valueOf('cpu') || '');
     const deviceText = String(valueOf('device') || '');
-    const fpuSupported = /CORTEX-M(?:4|7|33|35P|55|85)|CORTEX-M4F|CORTEX-M7F/i.test(cpuText)
-      || /STM32F4|STM32F7|STM32H7|STM32G4|STM32L4|STM32L5|STM32U5/i.test(deviceText);
+    const fpuKind = /FPU3\(DFPU\)/i.test(cpuText) ? 'double'
+      : (/FPU3\(SFPU\)|FPU2/i.test(cpuText) || /CORTEX-M(?:4|7|33|35P|55|85)/i.test(cpuText)
+        || /STM32F4|STM32F7|STM32H7|STM32G4|STM32L4|STM32L5|STM32U5/i.test(deviceText) ? 'single' : '');
     const codeChildren = [compilerRow(), checkField('microLib'), checkField('bigEndian'), checkField('crossModule')];
-    if (fpuSupported) codeChildren.push(checkField('useFpu'));
+    if (fpuKind) {
+      const fpuField = fieldOf('fpuMode');
+      if (fpuField) {
+        const row = h('div', 'field');
+        row.appendChild(h('label', null, 'Floating Point Hardware'));
+        const holder = h('div', 'select-wrap');
+        const host = h('div', 'ks-host');
+        holder.appendChild(host);
+        const options = [{ value: '0', label: 'Not Used' }, { value: '2', label: 'Single Precision' }];
+        if (fpuKind === 'double') options.push({ value: '3', label: 'Double Precision' });
+        window.KeilSelect.create(host, {
+          value: String(valueOf('fpuMode') || '0'),
+          options: options,
+          onChange: function (value) { setValue('fpuMode', value); },
+        });
+        row.appendChild(holder);
+        codeChildren.push(row);
+      }
+    }
     top.appendChild(v3Section('代码生成', codeChildren));
     const memStack = h('div', 'mem-stack');
     const memRow = function (labelText, startId, sizeId, enableId, onchip, startup) {
@@ -513,22 +532,12 @@
   function buildDevicePanel() {
     const panel = h('div', 'panel');
     panel.dataset.tab = 'device';
-    const device = String(valueOf('device') || 'STM32F103ZE');
-    const vendor = String(valueOf('vendor') || 'STMicroelectronics');
+    const device = String(valueOf('device') || '');
+    const vendor = String(valueOf('vendor') || '');
     const toolset = String(valueOf('toolset') || 'ARM');
     const rawPack = String(valueOf('packId') || '');
     const packMatch = /^([^.:]+)\.(.+?)\.(\d+(?:\.\d+)+)$/.exec(rawPack) || /^([^:]+)::(.+?)@(.+)$/.exec(rawPack);
-    const packDisplay = packMatch ? `${packMatch[1]}::${packMatch[2]}@${packMatch[3]}` : (rawPack || 'Keil::STM32F1xx_DFP@2.4.1');
-    const info = {
-      'STM32F103ZC': { pack: 'Keil::STM32F1xx_DFP@2.4.1', flash: '256 KB', ram: '48 KB', desc: 'STM32F103ZC 属于 STM32F1 主流系列，最高 72 MHz，256 KB Flash / 48 KB RAM。适合通用控制、电机驱动、工业与消费类应用。' },
-      'STM32F103ZD': { pack: 'Keil::STM32F1xx_DFP@2.4.1', flash: '384 KB', ram: '64 KB', desc: 'STM32F103ZD 属于 STM32F1 主流系列，最高 72 MHz，384 KB Flash / 64 KB RAM。适合需要更大程序空间的通用控制应用。' },
-      'STM32F103ZE': { pack: 'Keil::STM32F1xx_DFP@2.4.1', flash: '512 KB', ram: '64 KB', desc: "STMicroelectronics' STM32F1 series of mainstream MCUs covers the needs of a large variety of applications in the industrial, medical and consumer markets. High performance with first-class peripherals and low-power, low-voltage operation is paired with a high level of integration at accessible prices with a simple architecture and easy-to-use tools.\n\nTypical applications include motor drives and application control, medical and handheld equipment, industrial applications, PLCs, inverters, printers, and scanners, video intercom, HVAC and home audio equipment.\n\n- LCD parallel interface, 8080/6800 modes\n- 5 V-tolerant I/Os\n- Timer with quadrature (incremental) encoder input\n- 96-bit unique ID" },
-      'STM32F103ZF': { pack: 'Keil::STM32F1xx_DFP@2.4.1', flash: '768 KB', ram: '96 KB', desc: 'STM32F103ZF 属于 STM32F1 高性能系列，最高 72 MHz，768 KB Flash / 96 KB RAM，适合复杂控制与人机界面应用。' },
-      'STM32F103ZG': { pack: 'Keil::STM32F1xx_DFP@2.4.1', flash: '1 MB', ram: '96 KB', desc: 'STM32F103ZG 属于 STM32F1 高性能系列，最高 72 MHz，1 MB Flash / 96 KB RAM，适合大型嵌入式应用。' },
-      'STM32F105': { pack: 'Keil::STM32F1xx_DFP@2.4.1', flash: '256 KB', ram: '64 KB', desc: 'STM32F105 属于 STM32F1 互联型系列，带 USB OTG 与 CAN，最高 72 MHz。' },
-      'STM32F107': { pack: 'Keil::STM32F1xx_DFP@2.4.1', flash: '256 KB', ram: '64 KB', desc: 'STM32F107 属于 STM32F1 互联型系列，带以太网、USB OTG 与 CAN，最高 72 MHz。' },
-      'STM32F4 Series': { pack: 'Keil::STM32F4xx_DFP@2.17.0', flash: '—', ram: '—', desc: 'STM32F4 系列基于 Arm Cortex-M4 内核，带 FPU 与 DSP 指令，适合高性能信号处理、音频、电机控制与图形应用。' },
-    };
+    const packDisplay = packMatch ? `${packMatch[1]}::${packMatch[2]}@${packMatch[3]}` : (rawPack || '—');
     const packBar = v3Section('Software Packs', [
       (function () {
         const holder = h('div', 'select-wrap ks-host-wrap');
@@ -562,28 +571,6 @@
     search.placeholder = 'Search devices...';
     searchField.appendChild(search);
     left.appendChild(searchField);
-    const tree = h('div', 'device-tree');
-    tree.style.marginTop = '9px';
-    const rows = ['STM32F103ZC', 'STM32F103ZD', 'STM32F103ZE', 'STM32F103ZF', 'STM32F103ZG', 'STM32F105', 'STM32F107', 'STM32F4 Series'];
-    rows.forEach(function (name) {
-      const row = h('div', 'drow' + (name === device ? ' selected' : '') + (name === 'STM32F103ZF' || name === 'STM32F103ZG' ? ' child' : ''));
-      row.dataset.device = name;
-      row.appendChild(h('span', name === 'STM32F103ZF' || name === 'STM32F103ZG' || name === 'STM32F103ZE' ? 'chip' : 'folder', name === 'STM32F103ZF' || name === 'STM32F103ZG' || name === 'STM32F103ZE' ? '▣' : '▾'));
-      row.appendChild(h('span', null, name));
-      row.addEventListener('click', function () {
-        Array.prototype.forEach.call(tree.querySelectorAll('.drow'), function (r) { r.classList.remove('selected'); });
-        row.classList.add('selected');
-        const nameEl = left.querySelector('.device-name');
-        if (nameEl) nameEl.textContent = name;
-        const data = info[name] || info['STM32F103ZE'];
-        const packEl = right.querySelector('.pack-name');
-        if (packEl) packEl.textContent = data.pack;
-        const descEl = right.querySelector('.device-desc');
-        if (descEl) { descEl.textContent = data.desc + '\n\nFlash: ' + data.flash + '  ·  RAM: ' + data.ram; descEl.style.whiteSpace = 'pre-line'; }
-      });
-      tree.appendChild(row);
-    });
-    left.appendChild(tree);
     const right = v3Section('Software Pack', []);
     const packBox = h('div', 'pack');
     const packLine = h('div', 'pack-line');
@@ -592,22 +579,12 @@
     packBox.appendChild(packLine);
     const urlLine = h('div', 'pack-line');
     urlLine.appendChild(h('span', null, 'URL:'));
-    const link = document.createElement('a'); link.href = '#'; link.textContent = 'https://www.keil.com/pack/';
+    const link = document.createElement('a');
+    link.href = '#';
+    link.textContent = 'https://www.keil.com/pack/';
     urlLine.appendChild(link);
     packBox.appendChild(urlLine);
     right.appendChild(packBox);
-    right.appendChild(h('div', 'divider'));
-    const desc = h('p', 'desc device-desc');
-    const initial = info[device] || info['STM32F103ZE'];
-    desc.textContent = initial.desc + '\n\nFlash: ' + initial.flash + '  ·  RAM: ' + initial.ram;
-    desc.style.whiteSpace = 'pre-line';
-    right.appendChild(desc);
-    search.addEventListener('input', function () {
-      const q = search.value.trim().toLowerCase();
-      Array.prototype.forEach.call(tree.querySelectorAll('.drow'), function (row) {
-        row.style.display = !q || row.textContent.toLowerCase().indexOf(q) >= 0 ? '' : 'none';
-      });
-    });
     const layout = h('div', 'device-layout');
     layout.appendChild(left);
     layout.appendChild(right);
@@ -1124,37 +1101,60 @@
     const panel = h('div', 'panel');
     panel.dataset.tab = 'utilities';
     const flash = v3Section('配置 Flash 菜单命令', []);
-    flash.appendChild(radioField('utilUseTargetDll', '使用目标驱动进行 Flash 编程', 'flashmode', ['utilUseExternal']));
+    const targetRadio = radioField('utilUseTargetDll', 'Use Target Driver for Flash Programming', 'flashmode', ['utilUseExternal']);
+    flash.appendChild(targetRadio);
     const targetWrap = h('div');
     targetWrap.style.paddingLeft = '24px';
+    const debugRow = h('div');
+    debugRow.style.display = 'flex';
+    debugRow.style.alignItems = 'center';
+    debugRow.style.justifyContent = 'space-between';
+    debugRow.style.gap = '8px';
+    debugRow.appendChild(h('span', 'hint', '-- Use Debug Driver --'));
     const settings = h('button', 'icon-btn', 'Settings');
     settings.type = 'button';
     settings.addEventListener('click', function () { showDebugDialog('flash'); });
-    const settingsRow = h('div');
-    settingsRow.style.display = 'flex';
-    settingsRow.style.alignItems = 'center';
-    settingsRow.style.justifyContent = 'space-between';
-    settingsRow.style.gap = '8px';
-    settingsRow.appendChild(h('span', 'hint', '-- 使用调试驱动 --'));
-    settingsRow.appendChild(settings);
-    targetWrap.appendChild(settingsRow);
-    targetWrap.appendChild(checkField('utilUpdateBefore'));
-    targetWrap.appendChild(v3Field('utilFlash2', 'Init File'));
+    debugRow.appendChild(settings);
+    targetWrap.appendChild(debugRow);
+    const useDebug = tipCheck('utilUseTdr', 'Use Debug Driver', '使用调试驱动进行 Flash 编程。');
+    if (useDebug) targetWrap.appendChild(useDebug);
+    targetWrap.appendChild(tipCheck('utilUpdateBefore', 'Update Target before Debugging', '调试前更新目标 Flash。'));
+    const initField = h('div', 'field');
+    initField.appendChild(h('label', null, 'Init File'));
+    const initCtl = h('div', 'ctl');
+    initCtl.appendChild(v3Input('utilFlash2'));
+    const initBrowse = h('button', 'icon-btn', '…'); initBrowse.type = 'button';
+    initBrowse.addEventListener('click', function () { api.postMessage({ type: 'browseFile', kind: 'init' }); });
+    const initEdit = h('button', 'icon-btn', 'Edit…'); initEdit.type = 'button';
+    initEdit.addEventListener('click', function () { api.postMessage({ type: 'openFile', path: valueOf('utilFlash2') || '' }); });
+    initCtl.appendChild(initBrowse); initCtl.appendChild(initEdit);
+    initField.appendChild(initCtl);
+    targetWrap.appendChild(initField);
     flash.appendChild(targetWrap);
     flash.appendChild(h('div', 'divider'));
-    flash.appendChild(radioField('utilUseExternal', '使用外部工具进行 Flash 编程', 'flashmode', ['utilUseTargetDll']));
+    flash.appendChild(radioField('utilUseExternal', 'Use External Tool for Flash Programming', 'flashmode', ['utilUseTargetDll']));
     const externalWrap = h('div');
     externalWrap.style.paddingLeft = '24px';
-    externalWrap.appendChild(v3Field('utilFlash3', 'Command'));
+    const cmdField = h('div', 'field');
+    cmdField.appendChild(h('label', null, 'Command'));
+    const cmdCtl = h('div', 'ctl');
+    cmdCtl.appendChild(v3Input('utilFlash3'));
+    const cmdBrowse = h('button', 'icon-btn', '…'); cmdBrowse.type = 'button';
+    cmdBrowse.addEventListener('click', function () { api.postMessage({ type: 'browseFile', kind: 'command' }); });
+    cmdCtl.appendChild(cmdBrowse);
+    cmdField.appendChild(cmdCtl);
+    externalWrap.appendChild(cmdField);
     externalWrap.appendChild(v3Field('utilFlash4', 'Arguments'));
-    externalWrap.appendChild(checkField('utilRunIndependent'));
+    const independent = tipCheck('utilRunIndependent', 'Run Independent', '外部工具独立运行。');
+    if (independent) { const input = independent.querySelector('input'); if (input) input.disabled = true; }
+    externalWrap.appendChild(independent);
     flash.appendChild(externalWrap);
     panel.appendChild(flash);
     panel.appendChild(v3Section('配置图像文件处理 (FCARM)', [
       v3Field('utilFcarmOut', 'Output File'),
       v3Field('utilFcarmGrp', 'Add Output File to Group'),
       v3Field('utilFcarmRoot', 'Image Files Root Folder'),
-      checkField('utilFcarmList'),
+      tipCheck('utilFcarmList', 'Generate Listing', '生成 FCARM 图像文件列表。'),
     ]));
     return panel;
   }
@@ -1728,6 +1728,9 @@
       setValue('scatterFile', String(msg.path || ''));
       const current = app.querySelector('.scatter-select .ks-value');
       if (current) current.textContent = String(msg.path || '');
+    } else if (msg.type === 'filePicked') {
+      if (msg.kind === 'command') setValue('utilFlash3', String(msg.path || ''));
+      else setValue('utilFlash2', String(msg.path || ''));
     } else if (msg.type === 'driverSaved') {
       if (msg.data) {
         state.data = msg.data;
