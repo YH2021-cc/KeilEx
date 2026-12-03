@@ -59,6 +59,13 @@
     if (text != null) node.textContent = text;
     return node;
   }
+  function hc(tag, className, children) {
+    const node = h(tag, className);
+    (children || []).forEach(function (child) {
+      if (child) node.appendChild(child);
+    });
+    return node;
+  }
   function iconSvg(markup) {
     const span = h('span');
     span.innerHTML = markup;
@@ -301,45 +308,181 @@
     const panel = h('div', 'panel active');
     panel.dataset.tab = 'target';
     const inner = h('div', 'body-inner');
-    const cols = h('div', 'cols');
-    const left = h('div', 'col');
-    const right = h('div', 'col');
-    const clockGroup = fieldOf('xtal') ? fieldOf('xtal').group : '时钟与代码生成';
-    const outputGroup = fieldOf('outputName') ? fieldOf('outputName').group : '输出文件';
-
-    left.appendChild(section(clockGroup, [
+    const top = h('div', 'v3-two');
+    const deviceCard = section(fieldOf('xtal') ? fieldOf('xtal').group : '器件', [
       rowField('xtal'),
+      rowField('toolset'),
+      rowField('startup'),
+      rowField('rtos'),
+    ], 'v3-card');
+    const codeCard = section('代码生成', [
       compilerRow(),
-      checkField('crossModule'),
       checkField('microLib'),
+      checkField('crossModule'),
       checkField('bigEndian'),
-    ]));
-    left.appendChild(section(outputGroup, [
-      rowField('outputName'),
-      rowField('outputDirectory'),
-      checkField('createHex'),
-      checkField('debugInfo'),
-    ]));
-    right.appendChild(memorySection(label('romArea', '只读存储区'), 'irom', 'IROM1', 'IROM2'));
-    right.appendChild(memorySection(label('ramArea', '读写存储区'), 'iram', 'IRAM1', 'IRAM2'));
+    ], 'v3-card');
+    top.appendChild(deviceCard);
+    top.appendChild(codeCard);
+    inner.appendChild(top);
+    const memStack = h('div', 'v3-mem-stack');
+    const rom = memorySection(label('romArea', '只读存储区'), 'irom', 'IROM1', 'IROM2');
+    const ram = memorySection(label('ramArea', '读写存储区'), 'iram', 'IRAM1', 'IRAM2');
+    if (rom) { rom.classList.add('v3-mem-card'); memStack.appendChild(rom); }
+    if (ram) { ram.classList.add('v3-mem-card'); memStack.appendChild(ram); }
+    inner.appendChild(memStack);
     const note = h('div', 'note');
     note.appendChild(iconSvg(icons.info));
     note.appendChild(h('span', null, label('optionsNote', '保存时按 XML 节点原位写回，保留 RTE 组件与未知字段；Keil 打开中的冲突会被拦截。')));
-    right.appendChild(note);
-    cols.appendChild(left);
-    cols.appendChild(right);
-    inner.appendChild(cols);
-    inner.appendChild(section(label('moreTargetOptions', '更多目标选项'), [
-      h('div', 'more-grid', ''),
-    ], 'wide'));
-    const more = inner.querySelector('.more-grid');
-    ['toolset', 'startup', 'rtos'].forEach(function (id) {
-      const node = rowField(id);
-      if (node) more.appendChild(node);
-    });
+    inner.appendChild(note);
     panel.appendChild(inner);
     return panel;
   }
+
+  function buildDevicePanel() {
+    const panel = h('div', 'panel');
+    panel.dataset.tab = 'device';
+    const inner = h('div', 'body-inner');
+    const top = h('div', 'v3-two');
+    top.appendChild(section('器件', [
+      rowField('device'), rowField('vendor'), rowField('packId'), rowField('cpu'),
+    ], 'v3-card'));
+    top.appendChild(section('调试资源', [
+      rowField('flashDriver'), rowField('sfdFile'), rowField('registerFile'), rowField('deviceId'),
+    ], 'v3-card'));
+    inner.appendChild(top);
+    inner.appendChild(section('环境', [
+      checkField('useEnv'), rowField('binPath'), rowField('targetIncludePath'), rowField('libPath'),
+    ], 'v3-card'));
+    panel.appendChild(inner);
+    return panel;
+  }
+
+  function buildListingPanel() {
+    const panel = h('div', 'panel');
+    panel.dataset.tab = 'listing';
+    const inner = h('div', 'body-inner');
+    inner.appendChild(section('列表文件', [
+      rowField('optListingPath'), rowField('pageWidth'), rowField('pageLength'), rowField('tabStop'), checkField('generateListings'),
+    ], 'v3-card'));
+    const grid = h('div', 'v3-code-grid');
+    ['createAListing', 'createCListing', 'createIListing', 'asmCond', 'asmSymb', 'asmXref', 'cCond', 'cCode', 'cListInc'].forEach(function (id) {
+      const node = checkField(id);
+      if (node) grid.appendChild(node);
+    });
+    inner.appendChild(section('列表内容', [grid], 'v3-card'));
+    const linker = h('div', 'v3-linker-options');
+    ['createLListing', 'linkerCodeListing'].forEach(function (id) {
+      const node = checkField(id);
+      if (node) {
+        const input = node.querySelector('input');
+        if (input) {
+          input.checked = true;
+          input.disabled = true;
+        }
+        state.values[id] = true;
+        linker.appendChild(node);
+      }
+    });
+    inner.appendChild(section('链接器列表', [linker], 'v3-card'));
+    panel.appendChild(inner);
+    return panel;
+  }
+
+  function buildOutputPanel() {
+    const panel = h('div', 'panel');
+    panel.dataset.tab = 'output';
+    const inner = h('div', 'body-inner');
+    const options = h('div', 'v3-output-grid');
+    ['debugInfo', 'createHex', 'browseInfo', 'createBatch'].forEach(function (id) {
+      const node = checkField(id);
+      if (node) options.appendChild(node);
+    });
+    const sec = section(fieldOf('outputName') ? fieldOf('outputName').group : '输出文件', [
+      rowField('outputDirectory'),
+      rowField('outputName'),
+      hc('div', 'v3-output-modes', [
+        checkField('createExecutable'),
+        checkField('createLib'),
+      ]),
+      options,
+      rowField('listingPath'),
+      rowField('hexFormat'),
+      checkField('merge32k'),
+    ], 'v3-card');
+    inner.appendChild(sec);
+    panel.appendChild(inner);
+    return panel;
+  }
+
+  function buildAsmPanel() {
+    const panel = h('div', 'panel');
+    panel.dataset.tab = 'asm';
+    const inner = h('div', 'body-inner');
+    inner.appendChild(section(fieldOf('aDefine') ? fieldOf('aDefine').group : '预处理符号', [
+      rowField('aDefine'),
+      rowField('aUndefine'),
+    ], 'v3-card'));
+    const grid = h('div', 'v3-code-grid');
+    ['aInterw', 'aRopi', 'aRwpi', 'aThumb', 'aSplitLS', 'swStkChk', 'aNoWarn', 'aSurpInc', 'aUseXO'].forEach(function (id) {
+      const node = checkField(id);
+      if (node) grid.appendChild(node);
+    });
+    if (fieldOf('clangAsOpt')) grid.appendChild(rowField('clangAsOpt'));
+    inner.appendChild(section(fieldOf('aInterw') ? fieldOf('aInterw').group : '汇编选项', [grid], 'v3-card'));
+    const pathCard = section('包含路径 / 控制', [
+      rowField('aInclude'),
+      rowField('aMisc'),
+      hc('div', 'v3-path-row', [
+        h('label', null, 'Assembler control string'),
+        (function () {
+          const code = h('div', 'v3-code');
+          code.textContent = '-cpu Cortex-M3 -g -apcs=interwork -pd "__MICROLIB SETA 1"';
+          return code;
+        })(),
+      ]),
+    ], 'v3-card v3-path-card');
+    inner.appendChild(pathCard);
+    panel.appendChild(inner);
+    return panel;
+  }
+
+  function buildLinkerPanel() {
+    const panel = h('div', 'panel');
+    panel.dataset.tab = 'linker';
+    const inner = h('div', 'body-inner');
+    const opts = h('div', 'v3-linker-options');
+    ['umfTarg', 'lRopi', 'lRwpi', 'noStLib', 'repFail', 'useFile'].forEach(function (id) {
+      const node = checkField(id);
+      if (node) opts.appendChild(node);
+    });
+    const top = section('链接选项', [
+      opts,
+      rowField('xoBase'),
+      rowField('textAddressRange'),
+      rowField('dataAddressRange'),
+      rowField('disabledWarnings'),
+    ], 'v3-card');
+    inner.appendChild(top);
+    const scatter = section('Scatter File / 控制', [
+      rowField('scatterFile'),
+      rowField('linkerMisc'),
+      rowField('linkerInputFile'),
+      rowField('includeLibsPath'),
+      rowField('includeLibs'),
+      hc('div', 'v3-path-row', [
+        h('label', null, 'Linker control string'),
+        (function () {
+          const code = h('div', 'v3-code');
+          code.textContent = '--cpu Cortex-M3 *.o\n--library_type=microlib --strict --scatter ".\build\Keil\WIFE.sct"';
+          return code;
+        })(),
+      ]),
+    ], 'v3-card v3-scatter-card');
+    inner.appendChild(scatter);
+    panel.appendChild(inner);
+    return panel;
+  }
+
 
   function buildGenericPanel(tab) {
     const panel = h('div', 'panel');
@@ -480,47 +623,36 @@
     const panel = h('div', 'panel');
     panel.dataset.tab = 'c';
     const inner = h('div', 'body-inner');
-    const cols = h('div', 'cols');
-    const left = h('div', 'col');
-    const right = h('div', 'col');
-    left.appendChild(section(fieldOf('cDefine') ? fieldOf('cDefine').group : '预处理符号', [
+    inner.appendChild(section(fieldOf('cDefine') ? fieldOf('cDefine').group : '预处理符号', [
       rowField('cDefine'),
       rowField('cUndefine'),
-      (function () {
-        const row = h('div', 'row wide');
-        row.appendChild(h('label', null, fieldOf('cInclude') ? fieldOf('cInclude').label : '包含路径'));
-        row.appendChild(buildPathEditor());
-        row.appendChild(h('div', 'hint', label('includePathsHint', '与 Keil 的 C/C++ → Include Paths 一致；双击路径或点右侧打开按钮可在资源管理器中定位。')));
-        return row;
-      }()),
-      rowField('cMisc'),
-    ]));
-    left.appendChild(section(fieldOf('optim') ? fieldOf('optim').group : '语言与优化', [
-      rowField('optim'), checkField('optimTime'), rowField('wLevel'),
-      checkField('c99'), checkField('gnu'), rowField('cStd'), rowField('cppStd'),
-    ]));
-    const codegen = h('div', 'check-grid');
-    ['interw', 'oneElfS', 'splitLS', 'strict', 'enumInt', 'plainCh', 'ropi', 'rwpi',
-      'thumb', 'surpInc', 'useXO', 'shortEn', 'shortWch', 'lto', 'wte', 'rtti'].forEach(function (id) {
-      const node = checkField(id);
-      if (node) codegen.appendChild(node);
+    ], 'v3-card'));
+    const grid = h('div', 'v3-code-grid');
+    ['optim', 'wLevel', 'cStd', 'cppStd'].forEach(function (id) {
+      const node = rowField(id);
+      if (node) grid.appendChild(node);
     });
-    right.appendChild(section(fieldOf('interw') ? fieldOf('interw').group : '代码生成', [codegen]));
-    right.appendChild(section('编译器控制字符串', [
-      (function () {
-        const row = h('div', 'row wide');
-        const ta = document.createElement('textarea');
-        ta.readOnly = true;
-        ta.rows = 2;
-        ta.value = '--c99 -O0 --cpu Cortex-M3 -D__MICROLIB';
-        row.appendChild(ta);
-        row.appendChild(h('div', 'hint', '由 Keil 根据上方选项生成，只读。'));
-        return row;
-      }()),
-    ]));
-    cols.appendChild(left);
-    cols.appendChild(right);
-    inner.appendChild(cols);
+    ['optimTime', 'c99', 'gnu', 'interw', 'oneElfS', 'splitLS', 'strict', 'enumInt', 'plainCh', 'ropi', 'rwpi', 'thumb', 'surpInc', 'useXO', 'shortEn', 'shortWch', 'lto', 'wte', 'rtti'].forEach(function (id) {
+      const node = checkField(id);
+      if (node) grid.appendChild(node);
+    });
+    inner.appendChild(section(fieldOf('optim') ? fieldOf('optim').group : '语言与优化', [grid], 'v3-card'));
+    const includeRow = h('div', 'v3-path-row');
+    includeRow.appendChild(h('label', null, fieldOf('cInclude') ? fieldOf('cInclude').label : '包含路径'));
+    includeRow.appendChild(buildPathEditor());
+    const pathCard = section('包含路径 / 控制', [
+      includeRow,
+      rowField('cMisc'),
+      hc('div', 'v3-path-row', [
+        h('label', null, 'Compiler control string'),
+        (function () {
+          const code = h('div', 'v3-code');
+          code.textContent = '-c99 -gnu -c -cpu Cortex-M3 -D__MICROLIB -g -O0 -apcs=interwork -split_sections';
+          return code;
+        })(),
+      ]),
+    ], 'v3-card v3-path-card');
+    inner.appendChild(pathCard);
     panel.appendChild(inner);
     return panel;
   }
@@ -650,7 +782,12 @@
     state.tabs.forEach(function (tab) {
       let panel;
       if (tab.id === 'target') panel = buildTargetPanel();
+      else if (tab.id === 'device') panel = buildDevicePanel();
+      else if (tab.id === 'listing') panel = buildListingPanel();
+      else if (tab.id === 'output') panel = buildOutputPanel();
       else if (tab.id === 'c') panel = buildCPanel();
+      else if (tab.id === 'asm') panel = buildAsmPanel();
+      else if (tab.id === 'linker') panel = buildLinkerPanel();
       else if (tab.id === 'debug') panel = buildDebugPanel();
       else if (tab.id === 'utilities') panel = buildUtilitiesPanel();
       else panel = buildGenericPanel(tab);
