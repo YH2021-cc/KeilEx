@@ -289,6 +289,8 @@ body{background:radial-gradient(1100px 580px at 82% -18%,rgba(61,165,255,.06),tr
 .v3-output-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 28px;max-width:620px;margin:8px 0 7px 24px}
 .v3-output-modes{display:flex;gap:28px;flex-wrap:wrap;margin:4px 0}
 .v3-code-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 20px;align-items:center}
+.v3-code-grid.two{grid-template-columns:1fr 1fr}
+.v3-subhead{grid-column:1/-1;color:#7d8993;font-size:9.5px;letter-spacing:.05em;margin:8px 0 2px}
 .v3-code-grid .row{grid-template-columns:96px minmax(0,1fr);gap:8px;margin:0;min-height:32px}
 .v3-code-grid .row label{font-size:10.5px}
 .v3-code-grid .check{min-height:28px;font-size:10.5px}

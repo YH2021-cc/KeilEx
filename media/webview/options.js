@@ -438,6 +438,12 @@
           setValue('flashDriver', driver);
         }
       }
+      if (fieldOf('cpu')) {
+        const core = device.core || (/F4|F7|H7/i.test(device.family || '') ? 'Cortex-M4' : 'Cortex-M3');
+        const hex = function (value) { return String(value || '').replace(/^0x/i, '').toUpperCase(); };
+        const cpu = 'IRAM(' + hex(device.iramStart) + ',' + hex(device.ram) + ') IROM(' + hex(device.iromStart) + ',' + hex(device.flash) + ') CPUTYPE("' + core + '") CLOCK(' + (device.clock || '12000000') + ') ELITTLE';
+        setValue('cpu', cpu);
+      }
       Array.prototype.forEach.call(list.children, function (row) {
         row.classList.toggle('selected', row.dataset.device === device.name);
       });
@@ -867,32 +873,47 @@
     const panel = h('div', 'panel');
     panel.dataset.tab = 'debug';
     const inner = h('div', 'body-inner');
-    const cols = h('div', 'cols');
-    const left = h('div', 'col');
-    const right = h('div', 'col');
-    const settings = h('button', 'btn small', label('debugSettings', '设置…'));
-    settings.type = 'button';
-    settings.addEventListener('click', function () { showDebugDialog('debug'); });
-    left.appendChild(section(fieldOf('useSim') ? fieldOf('useSim').group : '调试模式', [
-      checkField('useSim'), checkField('useTarget'),
+    const cols = h('div', 'v3-two');
+    const simGrid = h('div', 'v3-code-grid two');
+    ['simRestoreBreak', 'simRestoreWatch', 'simRestoreMem', 'simRestoreFunc', 'simRestoreBox', 'simRestoreSys'].forEach(function (id) {
+      const node = checkField(id);
+      if (node) simGrid.appendChild(node);
+    });
+    const sim = section('仿真器', [
+      checkField('useSim'),
+      checkField('limitRealTime'),
+      checkField('loadApp'),
+      checkField('runToMain'),
+      rowField('initFile'),
+      h('div', 'v3-subhead', '恢复调试会话设置'),
+      simGrid,
+      rowField('simDll'),
+      rowField('simDllParams'),
+      checkField('simWarnOutdated'),
+    ], 'v3-card');
+    const targetGrid = h('div', 'v3-code-grid two');
+    ['targetRestoreBreak', 'targetRestoreWatch', 'targetRestoreMem', 'targetRestoreFunc', 'targetRestoreBox', 'targetRestoreSys'].forEach(function (id) {
+      const node = checkField(id);
+      if (node) targetGrid.appendChild(node);
+    });
+    const target = section('调试器', [
+      checkField('useTarget'),
       debuggerRow(),
-    ]));
-    left.appendChild(section(fieldOf('loadApp') ? fieldOf('loadApp').group : '启动行为', [
-      checkField('loadApp'), checkField('runToMain'), rowField('initFile'), rowField('targetInitFile'),
-    ]));
-    left.appendChild(section(fieldOf('simDll') ? fieldOf('simDll').group : '驱动', [
-      rowField('simDll'), rowField('simDllParams'), rowField('targetDll'), rowField('targetDllParams'),
-    ]));
-    right.appendChild(section(fieldOf('debugEnable') ? fieldOf('debugEnable').group : '调试描述', [
-      checkField('debugEnable'), checkField('flashSeq'), rowField('debugProtocol'), rowField('debugClock'),
-    ]));
-    const note = h('div', 'note');
-    note.appendChild(iconSvg(icons.info));
-    note.appendChild(h('span', null, '点击“设置…”打开 Cortex-M 目标驱动设置，包含调试、跟踪、Flash 下载与器件包页签。'));
-    right.appendChild(note);
-    cols.appendChild(left);
-    cols.appendChild(right);
+      checkField('targetLoadApp'),
+      checkField('targetRunMain'),
+      rowField('targetInitFile'),
+      h('div', 'v3-subhead', '恢复调试会话设置'),
+      targetGrid,
+      rowField('targetDll'),
+      rowField('targetDllParams'),
+      checkField('targetWarnOutdated'),
+    ], 'v3-card');
+    cols.appendChild(sim);
+    cols.appendChild(target);
     inner.appendChild(cols);
+    inner.appendChild(section('调试描述', [
+      checkField('debugEnable'), checkField('flashSeq'), rowField('debugProtocol'), rowField('debugClock'),
+    ], 'v3-card'));
     panel.appendChild(inner);
     return panel;
   }
@@ -907,9 +928,23 @@
     const settingsRow = h('div', 'row');
     settingsRow.appendChild(h('label', null, '驱动设置'));
     settingsRow.appendChild(settings);
-    inner.appendChild(section('Flash 下载', [
-      rowField('utilDriverIndex'), rowField('utilDriverDll'), checkField('utilFlashSeq'),
-      rowField('utilProtocol'), rowField('utilClock'), settingsRow,
+    inner.appendChild(section('使用目标驱动进行 Flash 编程', [
+      checkField('utilUseTargetDll'),
+      checkField('utilUpdateBefore'),
+      rowField('utilDriverSelection'),
+      rowField('utilCapability'),
+      rowField('utilFlash2'),
+      checkField('utilUseTdr'),
+      settingsRow,
+    ], 'v3-card'));
+    inner.appendChild(section('使用外部工具进行 Flash 编程', [
+      checkField('utilUseExternal'),
+      rowField('utilFlash3'),
+      rowField('utilFlash4'),
+      checkField('utilRunIndependent'),
+    ], 'v3-card'));
+    inner.appendChild(section('配置图像文件处理 (FCARM)', [
+      rowField('utilFcarmOut'), rowField('utilFcarmGrp'), rowField('utilFcarmRoot'), checkField('utilFcarmList'),
     ], 'v3-card'));
     const note = h('div', 'note');
     note.appendChild(iconSvg(icons.info));

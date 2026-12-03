@@ -107,6 +107,7 @@ function parsePack(file) {
       svd: debugNodes[0] ? (debugNodes[0].getAttribute('svd') || '') : '',
       algorithm: algorithmNodes[0] ? (algorithmNodes[0].getAttribute('name') || '') : '',
       core: processorNodes[0] ? (processorNodes[0].getAttribute('Dcore') || '') : '',
+      clock: processorNodes[0] ? (processorNodes[0].getAttribute('Dclock') || '') : '',
       description,
       pack,
       version,
