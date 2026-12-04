@@ -1,8 +1,8 @@
 {
   "name": "keil-studio",
   "displayName": "KeilEx",
-  "description": "Open, build, configure and sync Keil MDK-ARM projects inside VS Code. 在 VS Code 中打开、编译、配置并同步 Keil MDK-ARM 工程。",
-  "version": "0.5.22",
+  "description": "Open, build, configure and synchronize Keil MDK-ARM projects inside Visual Studio Code.",
+  "version": "0.5.23",
   "publisher": "lxl-haha",
   "license": "MIT",
   "engines": {
@@ -22,9 +22,14 @@
   ],
   "main": "./dist/extension.js",
   "icon": "media/icon.png",
+  "galleryBanner": {
+    "color": "#0f1215",
+    "theme": "dark"
+  },
   "files": [
     "dist/**",
     "media/**",
+    "docs/images/**",
     "README.md",
     "LICENSE"
   ],
