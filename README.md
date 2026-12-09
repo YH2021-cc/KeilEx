@@ -377,7 +377,7 @@ KeilEx 会尝试自动检测：
 ### 从 VSIX
 
 ```powershell
-code --install-extension keil-studio-0.5.26.vsix --force
+code --install-extension keil-studio-0.5.27.vsix --force
 ```
 
 或在 VS Code 中：
@@ -466,7 +466,7 @@ npm run package
 输出：
 
 ```text
-keil-studio-0.5.26.vsix
+keil-studio-0.5.27.vsix
 ```
 
 目录：

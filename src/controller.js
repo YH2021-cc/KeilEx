@@ -441,8 +441,44 @@ class Controller {
 
   /** Root of the "All Files" browser: the project workspace, not just the MDK-ARM folder. */
   getFileTreeRoot() {
-    if (!this.project) return '';
-    return this.projectWorkspaceRoot(this.project.projDir);
+    const project = this.project;
+    if (!project) return '';
+    const projDir = path.resolve(project.projDir);
+    const drive = path.parse(projDir).root.toLowerCase();
+    const dirs = [projDir];
+    for (const target of project.targets) {
+      for (const group of target.groups) {
+        for (const file of group.files) {
+          const abs = file.absPath && path.isAbsolute(file.absPath) ? path.resolve(file.absPath) : '';
+          // Ignore files on other drives (e.g. a shared library folder) so they cannot
+          // pull the tree root up to a drive letter.
+          if (!abs || !abs.toLowerCase().startsWith(drive)) continue;
+          dirs.push(path.dirname(abs));
+        }
+      }
+    }
+    let common = dirs[0];
+    for (const dir of dirs.slice(1)) {
+      let rel = path.relative(common, dir);
+      while (rel.startsWith('..')) {
+        const parent = path.dirname(common);
+        if (parent === common) {
+          common = '';
+          rel = '';
+          break;
+        }
+        common = parent;
+        rel = path.relative(common, dir);
+      }
+      if (!common) break;
+    }
+    if (!common || path.dirname(common) === common) {
+      const base = path.basename(projDir).toLowerCase();
+      const parent = path.dirname(projDir);
+      if (/^(mdk-arm|mdk|mdk5|arm)$/.test(base) && parent !== projDir) return parent;
+      return projDir;
+    }
+    return common;
   }
 
   async ensureUv4() {

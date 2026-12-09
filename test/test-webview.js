@@ -187,8 +187,8 @@ async function main() {
     const rootDir = await page.evaluate(() => window.__KEIL__.workspaceRoot);
     assert.strictEqual(
       await page.$eval('.fs-tree .row.dir.root .name', (el) => el.textContent),
-      'Projects',
-      'All Files starts at the project workspace, not the MDK-ARM folder',
+      'test-project',
+      'All Files starts at the project root, not the MDK-ARM folder',
     );
     assert.strictEqual(messages.find((m) => m.type === 'readDir').path, rootDir, 'All Files reads from the workspace root');
     await page.evaluate((root) => {

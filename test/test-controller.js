@@ -45,14 +45,12 @@ async function main() {
     layoutRoot,
     'project workspace root is the folder owning Core/Drivers',
   );
-  assert.strictEqual(
-    controller.getFileTreeRoot(),
-    controller.projectWorkspaceRoot(controller.project.projDir),
-    'All Files tree root follows the project workspace',
-  );
+  const fileRoot = controller.getFileTreeRoot();
+  assert.strictEqual(fileRoot, path.resolve(tmpRoot, 'project'), 'All Files root is the project root, not MDK-ARM');
+  assert(fs.existsSync(path.join(fileRoot, 'Drivers')), 'All Files root contains project sources');
   assert.strictEqual(
     controller.getSidebarData().workspaceRoot,
-    controller.getFileTreeRoot(),
+    fileRoot,
     'sidebar data carries the file tree root',
   );
   const includeFolder = path.join(path.dirname(projectPath), '..', 'Drivers', 'CMSIS', 'Include');
