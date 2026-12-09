@@ -2,7 +2,7 @@
   "name": "keil-studio",
   "displayName": "KeilEx",
   "description": "Open, build, configure and synchronize Keil MDK-ARM projects inside Visual Studio Code.",
-  "version": "0.5.25",
+  "version": "0.5.26",
   "publisher": "lxl-haha",
   "license": "MIT",
   "engines": {

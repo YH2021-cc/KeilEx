@@ -62,7 +62,7 @@ KeilEx 把 Keil µVision 的工程操作、目标选项、项目项管理和 C/C
 
 ![全部文件](https://raw.githubusercontent.com/YH2021-cc/KeilEx/main/docs/images/sidebar-files.png)
 
-`全部文件` 模式按实际目录展示工程目录文件，适合快速查找未加入 Keil Group 的文件。
+`全部文件` 模式从**工程根目录**（包含 `Core` / `Drivers` 的文件夹，而不是只显示 `MDK-ARM`）按实际目录展开，适合快速查找未加入 Keil Group 的源文件和库文件。
 
 ---
 
@@ -266,6 +266,8 @@ Device 页**只读取当前工程**：切换工程时自动显示该工程的器
 
 没有 `.uvoptx` 的工程（从未在 Keil 中打开或编译过）也会按 Keil 默认状态显示：使用目标驱动、启动时加载程序、运行到 `main()`、恢复调试窗口默认勾选；切换目标生成最小 `.uvoptx` 时会一并写入这些默认值。
 
+Flash 下载设置与 Keil 双向同步：擦除方式（全片 / 扇区 / 不擦除）、编程、校验、复位并运行会从 `.uvoptx` 的驱动注册表 `-FO` 标志读取，修改后写回，下载后可直接运行。
+
 ### Utilities
 
 ![Utilities](https://raw.githubusercontent.com/YH2021-cc/KeilEx/main/docs/images/options-utilities.png)
@@ -375,7 +377,7 @@ KeilEx 会尝试自动检测：
 ### 从 VSIX
 
 ```powershell
-code --install-extension keil-studio-0.5.25.vsix --force
+code --install-extension keil-studio-0.5.26.vsix --force
 ```
 
 或在 VS Code 中：
@@ -464,7 +466,7 @@ npm run package
 输出：
 
 ```text
-keil-studio-0.5.25.vsix
+keil-studio-0.5.26.vsix
 ```
 
 目录：
@@ -484,7 +486,7 @@ docs/images/        文档截图
 
 - 只支持 Keil MDK-ARM `.uvprojx`，不支持 C51 / C251。
 - 编译和下载依赖本机 Keil 安装，不内置编译器。
-- 驱动设置中部分 Connect / Reset / 擦除行为由 Keil 的 `TargetDriverDllRegistry` 管理，KeilEx 负责界面和可写字段。
+- 驱动设置中部分 Connect / Reset 行为由 Keil 的 `TargetDriverDllRegistry` 管理，KeilEx 负责界面和可写字段（RAM/算法、Flash 下载选项会写回）。
 - C/C++ 语义解析使用 ARM GCC 工具链；实际构建仍使用 ARMCC / ARMCLANG。
 - 器件页只显示当前工程信息，不内置完整 Pack 器件树。
 

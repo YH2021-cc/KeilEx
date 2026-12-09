@@ -149,6 +149,37 @@ async function main() {
   assert(cfg.configurations.some((item) => item.name === 'Win32'), 'existing configs preserved');
   console.log('PASS intellisense');
 
+  // Flash Download (Download Function) settings live in the registry string as -FO<mask>.
+  const { readDriverSetup, applyDriverSetup, parseFlashOptions, encodeFlashOptions } = require('../src/keil/driverSetup');
+  assert.deepStrictEqual(
+    parseFlashOptions('15'),
+    { erase: 'sectors', program: true, verify: true, resetRun: true, raw: '15' },
+    'decode -FO15',
+  );
+  assert.strictEqual(encodeFlashOptions({ erase: 'sectors', program: true, verify: true, resetRun: false }), '7');
+  assert.strictEqual(encodeFlashOptions({ erase: 'none', program: true, verify: true, resetRun: true }), '11');
+  assert.strictEqual(encodeFlashOptions({ erase: 'full', program: true, verify: true, resetRun: true }), '31');
+  const driverSetup = readDriverSetup(project, target);
+  assert(driverSetup && driverSetup.flash, 'driver setup read');
+  assert.strictEqual(driverSetup.flash.erase, 'sectors');
+  assert.strictEqual(driverSetup.flash.program, true);
+  assert.strictEqual(driverSetup.flash.verify, true);
+  assert.strictEqual(driverSetup.flash.resetRun, true);
+  const driverChanged = await applyDriverSetup(project, target, {
+    erase: 'sectors',
+    program: true,
+    verify: true,
+    resetRun: false,
+  });
+  assert(driverChanged.changed >= 1, 'flash download option written');
+  project = await KeilProject.load(projectPath);
+  assert.strictEqual(readDriverSetup(project, target).flashOptions, '7', 'reset and run removed');
+  assert.strictEqual(readDriverSetup(project, target).ramStart, driverSetup.ramStart, 'RAM start preserved');
+  await applyDriverSetup(project, target, { erase: 'sectors', program: true, verify: true, resetRun: true });
+  project = await KeilProject.load(projectPath);
+  assert.strictEqual(readDriverSetup(project, target).flashOptions, '15', 'reset and run restored');
+  console.log('PASS flash download options');
+
   const diag = parseDiagnostics('..\\Users\\main.c(42): error: #20: identifier "x" is undefined', project.projDir);
   assert.strictEqual(diag.length, 1);
   assert.strictEqual(diag[0].line, 42);

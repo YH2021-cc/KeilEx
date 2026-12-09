@@ -439,6 +439,12 @@ class Controller {
     return dir;
   }
 
+  /** Root of the "All Files" browser: the project workspace, not just the MDK-ARM folder. */
+  getFileTreeRoot() {
+    if (!this.project) return '';
+    return this.projectWorkspaceRoot(this.project.projDir);
+  }
+
   async ensureUv4() {
     if (this.uv4Path && fs.existsSync(this.uv4Path)) return this.uv4Path;
     this.uv4Path = await detectUv4Path(this.config.get('uv4Path', ''));
@@ -1014,6 +1020,7 @@ class Controller {
         projectName: '',
         projectPath: '',
         projectDir: '',
+        workspaceRoot: '',
         device: '',
         targetName: '',
         targets: [],
@@ -1052,6 +1059,7 @@ class Controller {
       projectName: project.projName,
       projectPath: project.projPath,
       projectDir: project.projDir,
+      workspaceRoot: this.getFileTreeRoot(),
       device: project.getTargetDevice(current),
       targetName: current,
       targets: project.targets.map((target) => ({

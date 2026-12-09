@@ -217,6 +217,13 @@
     return projectPath.replace(/[\\/][^\\/]+$/, '');
   }
 
+  // "All Files" starts at the project workspace (the folder that owns Core/Drivers),
+  // falling back to the .uvprojx folder for single-folder projects.
+  function fileRoot() {
+    const data = state.data || {};
+    return data.workspaceRoot || projectDir();
+  }
+
   function fileClassByName(name) {
     const ext = String(name || '').toLowerCase().replace(/^.*\./, '');
     if (ext === 's' || ext === 'asm') return 's';
@@ -233,7 +240,7 @@
 
   function buildFsTree() {
     const tree = h('div', 'tree fs-tree');
-    const root = projectDir();
+    const root = fileRoot();
     if (!root) {
       tree.appendChild(h('div', 'empty', label('noProject', '还没有打开的 Keil 工程。')));
       return tree;
@@ -522,9 +529,9 @@
 
   function updateData(data, revealPath) {
     if (!data) return;
-    const previousDir = projectDir();
+    const previousDir = fileRoot();
     state.data = data;
-    const nextDir = projectDir();
+    const nextDir = fileRoot();
     if (nextDir !== previousDir) {
       state.dirCache = {};
       state.loadingDirs = new Set();

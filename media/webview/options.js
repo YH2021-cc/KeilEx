@@ -1571,7 +1571,7 @@
     const ok = h('button', 'primary', label('ok', '确定'));
     ok.type = 'button';
     ok.addEventListener('click', function () {
-      const keys = ['connect', 'reset', 'erase', 'program', 'verify', 'resetRun'];
+      const keys = ['connect', 'reset'];
       state.driverUnsupportedChanged = keys.some(function (key) {
         return state.driverBase && state.driver[key] !== state.driverBase[key];
       });
@@ -1688,6 +1688,13 @@
     if (setup.algorithmStart) state.driver.algorithmStart = setup.algorithmStart;
     if (setup.algorithmSize) state.driver.algorithmSize = setup.algorithmSize;
     if (setup.algorithm) state.driver.algorithm = setup.algorithm;
+    // Flash Download (Download Function) is stored as -FO<mask> in the driver registry.
+    if (setup.flash) {
+      if (setup.flash.erase) state.driver.erase = setup.flash.erase;
+      state.driver.program = !!setup.flash.program;
+      state.driver.verify = !!setup.flash.verify;
+      state.driver.resetRun = !!setup.flash.resetRun;
+    }
   }
 
   function updateData(data, force) {

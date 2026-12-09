@@ -95,7 +95,8 @@ class SidebarView {
   async readDir(requestPath, requestId) {
     const project = this.controller.getProject();
     if (!project) throw new Error('no project');
-    const root = project.projDir;
+    // Browse the whole project, not only the MDK-ARM folder that holds the .uvprojx.
+    const root = this.controller.getFileTreeRoot() || project.projDir;
     const target = path.isAbsolute(requestPath) ? path.resolve(requestPath) : path.resolve(root, requestPath || '.');
     const relative = path.relative(root, target);
     if (relative.startsWith('..') || path.isAbsolute(relative)) throw new Error('路径超出工程目录');

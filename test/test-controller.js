@@ -37,6 +37,24 @@ async function main() {
   const controller = new Controller(context);
   await controller.start();
   assert(controller.project, 'project loaded');
+  const layoutRoot = path.join(tmpRoot, 'layout');
+  fs.mkdirSync(path.join(layoutRoot, 'Core'), { recursive: true });
+  fs.mkdirSync(path.join(layoutRoot, 'MDK-ARM'), { recursive: true });
+  assert.strictEqual(
+    controller.projectWorkspaceRoot(path.join(layoutRoot, 'MDK-ARM')),
+    layoutRoot,
+    'project workspace root is the folder owning Core/Drivers',
+  );
+  assert.strictEqual(
+    controller.getFileTreeRoot(),
+    controller.projectWorkspaceRoot(controller.project.projDir),
+    'All Files tree root follows the project workspace',
+  );
+  assert.strictEqual(
+    controller.getSidebarData().workspaceRoot,
+    controller.getFileTreeRoot(),
+    'sidebar data carries the file tree root',
+  );
   const includeFolder = path.join(path.dirname(projectPath), '..', 'Drivers', 'CMSIS', 'Include');
   assert.strictEqual(
     OptionsPanel.prototype.toKeilPath.call({}, controller.project, includeFolder),

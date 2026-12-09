@@ -55,6 +55,7 @@ const { optionsHtml, itemsHtml, sidebarHtml } = require('../src/ui/webviewHtml')
     projectName: project.projName,
     projectPath: project.projPath,
     projectDir: project.projDir,
+    workspaceRoot: path.dirname(project.projDir),
     device: project.getTargetDevice(target),
     targetName: target,
     targets: project.targets.map((t) => ({

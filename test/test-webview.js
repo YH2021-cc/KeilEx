@@ -39,6 +39,20 @@ async function main() {
     assert.strictEqual(await page.$$eval('select', (els) => els.length), 0, 'no native selects');
     assert.strictEqual(await page.$eval('.tab.active', (el) => el.dataset.tab), 'target', 'target tab active');
     assert((await page.$$eval('.row, .check', (els) => els.length)) > 0, 'fields rendered');
+    // Simulate a project whose .uvoptx has -FO7 (Reset and Run unchecked).
+    await page.evaluate(() => {
+      const data = JSON.parse(JSON.stringify(window.__KEIL__));
+      data.driverSetup = Object.assign({}, data.driverSetup || {}, {
+        ramStart: '0x20000000',
+        ramSize: '0x00001000',
+        algorithmStart: '0x08000000',
+        algorithmSize: '0x00080000',
+        algorithm: 'STM32F10x_512.FLM',
+        flash: { erase: 'sectors', program: true, verify: true, resetRun: false, raw: '7' },
+      });
+      window.postMessage({ type: 'update', data: data, force: true }, '*');
+    });
+    await new Promise((resolve) => setTimeout(resolve, 200));
     const compilerText = await page.$eval('#compilerSelect', (el) => el.textContent);
     assert(compilerText.includes('Use default compiler version') || compilerText.includes('ARMCC'), 'ARM compiler choices');
     await page.click('#compilerSelect');
@@ -77,6 +91,22 @@ async function main() {
     assert.strictEqual(await page.$eval('#f_debug_targetRestoreFunc', (el) => el.checked), false, 'debug target restore functions unchecked');
     assert.strictEqual(await page.$eval('#f_debug_limitRealTime', (el) => el.checked), false, 'debug real-time limit unchecked');
     await page.click('.panel[data-tab="debug"] .btn');
+    const flashState = await page.evaluate(() => {
+      const panel = document.querySelector('.debug-panel[data-panel="flash"]');
+      const checks = Array.from(panel.querySelectorAll('input[type=checkbox]')).map((c) => ({
+        label: c.parentElement.textContent.trim(),
+        checked: c.checked,
+      }));
+      const radios = Array.from(panel.querySelectorAll('input[type=radio]')).map((r) => ({
+        label: r.parentElement.textContent.trim(),
+        checked: r.checked,
+      }));
+      return { checks, radios };
+    });
+    assert.strictEqual(flashState.checks.find((c) => c.label === '编程').checked, true, 'flash program synced');
+    assert.strictEqual(flashState.checks.find((c) => c.label === '校验').checked, true, 'flash verify synced');
+    assert.strictEqual(flashState.checks.find((c) => c.label === '复位并运行').checked, false, 'flash reset and run synced from -FO7');
+    assert.strictEqual(flashState.radios.find((r) => r.label === '擦除扇区').checked, true, 'flash erase sectors synced');
     assert.strictEqual(await page.$eval('.debug-overlay', (el) => el.classList.contains('show')), true, 'debug settings dialog');
     assert.strictEqual(await page.$$eval('.debug-tab', (els) => els.length), 4, 'debug tabs');
     assert.strictEqual(await page.$$eval('.debug-overlay .ks-select', (els) => els.length), 4, 'debug custom dropdowns');
@@ -154,7 +184,13 @@ async function main() {
     await page.click('.tree-mode:nth-child(2)');
     messages = await page.evaluate(() => window.__messages);
     assert(messages.some((m) => m.type === 'readDir'), 'directory tree requests readDir');
-    const rootDir = await page.evaluate(() => window.__KEIL__.projectDir);
+    const rootDir = await page.evaluate(() => window.__KEIL__.workspaceRoot);
+    assert.strictEqual(
+      await page.$eval('.fs-tree .row.dir.root .name', (el) => el.textContent),
+      'Projects',
+      'All Files starts at the project workspace, not the MDK-ARM folder',
+    );
+    assert.strictEqual(messages.find((m) => m.type === 'readDir').path, rootDir, 'All Files reads from the workspace root');
     await page.evaluate((root) => {
       window.postMessage({
         type: 'dirEntries',
