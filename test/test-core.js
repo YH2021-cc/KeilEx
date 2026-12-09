@@ -6,6 +6,7 @@ const path = require('path');
 const { KeilProject } = require('../src/keil/project');
 const { getOptionsData, applyOptions } = require('../src/keil/optionsSchema');
 const { KeilBuilder, detectUv4Path, parseDiagnostics } = require('../src/keil/builder');
+const { syncKeilIntelliSense } = require('../src/keil/intellisense');
 
 const repo = path.resolve(__dirname, '..');
 const source = path.join(repo, 'test-project');
@@ -127,6 +128,26 @@ async function main() {
   assert.strictEqual(quoteWinArg('C:\\a b\\main.c'), '"C:\\a b\\main.c"', 'spaced path is quoted');
   assert.strictEqual(quoteWinArg('plain'), 'plain', 'plain argument stays unquoted');
   console.log('PASS args');
+
+  // IntelliSense sync must tolerate a BOM + comments and keep include paths with spaces whole.
+  project.setOptionValue(target, 'proj', [
+    'TargetOption', 'TargetArmAds', 'Cads', 'VariousControls', 'IncludePath',
+  ], '..\\My Drivers\\Inc;..\\Users');
+  await project.saveProject();
+  const cfgDir = path.join(tmpRoot, 'intelli');
+  fs.mkdirSync(path.join(cfgDir, '.vscode'), { recursive: true });
+  const cfgPath = path.join(cfgDir, '.vscode', 'c_cpp_properties.json');
+  fs.writeFileSync(
+    cfgPath,
+    '\uFEFF{\n  // existing user config\n  "configurations": [{ "name": "Win32", "includePath": [] }],\n  "version": 4\n}\n',
+  );
+  const synced = await syncKeilIntelliSense(project, target, cfgDir, {});
+  const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
+  const entry = cfg.configurations.find((item) => item.name === synced.configName);
+  assert(entry, 'KeilEx config entry written');
+  assert(entry.includePath.some((p) => p.endsWith('/My Drivers/Inc')), 'include path with spaces kept intact');
+  assert(cfg.configurations.some((item) => item.name === 'Win32'), 'existing configs preserved');
+  console.log('PASS intellisense');
 
   const diag = parseDiagnostics('..\\Users\\main.c(42): error: #20: identifier "x" is undefined', project.projDir);
   assert.strictEqual(diag.length, 1);

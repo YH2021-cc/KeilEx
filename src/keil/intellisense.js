@@ -70,11 +70,17 @@ function resolveIncludes(project, targetName) {
     'TargetOption', 'TargetArmAds', 'Cads', 'VariousControls', 'IncludePath',
   ]);
   const result = [];
-  splitList(raw).forEach((value) => {
-    const normalized = String(value).replace(/\$PROJ_DIR\$/gi, project.projDir).replace(/\\/g, '/');
-    const absolute = path.isAbsolute(normalized) ? path.normalize(normalized) : path.resolve(project.projDir, normalized);
-    result.push(absolute.replace(/\\/g, '/'));
-  });
+  // Keil separates IncludePath entries with ';'. Do not split on whitespace: folder
+  // names such as "Program Files" or "My Drivers" are valid include paths.
+  String(raw || '')
+    .split(';')
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .forEach((value) => {
+      const normalized = String(value).replace(/\$PROJ_DIR\$/gi, project.projDir).replace(/\\/g, '/');
+      const absolute = path.isAbsolute(normalized) ? path.normalize(normalized) : path.resolve(project.projDir, normalized);
+      result.push(absolute.replace(/\\/g, '/'));
+    });
   return unique(result);
 }
 
