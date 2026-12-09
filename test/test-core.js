@@ -31,6 +31,12 @@ async function main() {
   const data = getOptionsData(project, target, 'zh');
   assert(data.fields.length > 100, 'options fields should be broad');
   assert(data.tabs.length === 11, 'options tabs should be 11');
+  const initialValueOf = (id) => data.fields.find((f) => f.id === id).value;
+  assert.strictEqual(initialValueOf('loadApp'), true, 'debug load app default on');
+  assert.strictEqual(initialValueOf('targetRunMain'), true, 'debug run to main default on');
+  assert.strictEqual(initialValueOf('simRestoreBox'), true, 'debug restore toolbox default on');
+  assert.strictEqual(initialValueOf('limitRealTime'), false, 'debug real-time limit default off');
+  assert.strictEqual(initialValueOf('targetRestoreFunc'), false, 'debug target restore functions default off');
   const noopValues = {};
   for (const field of data.fields) noopValues[field.id] = field.value;
   const noop = await applyOptions(project, target, noopValues);
@@ -67,12 +73,35 @@ async function main() {
   assert.strictEqual(group.files.length, 1, 'added file should persist');
   console.log('PASS project items add');
 
-  project.addTarget('ReleaseTest', target);
-  project.setCurrentTarget('ReleaseTest');
+  // A project that has never been opened in Keil has no .uvoptx. The debug page must
+  // still show Keil's default (checked) state and the generated .uvoptx must carry it.
+  const freshDir = path.join(tmpRoot, 'fresh');
+  fs.cpSync(source, freshDir, { recursive: true });
+  const freshProjectPath = path.join(freshDir, 'Projects', 'MDK-ARM', 'atk_f103.uvprojx');
+  fs.rmSync(freshProjectPath.replace(/\.uvprojx$/i, '.uvoptx'), { force: true });
+  let fresh = await KeilProject.load(freshProjectPath);
+  const freshData = getOptionsData(fresh, fresh.getCurrentTargetName(), 'zh');
+  const freshValue = (id) => freshData.fields.find((f) => f.id === id).value;
+  assert.strictEqual(freshValue('useTarget'), true, 'fresh project uses target driver');
+  assert.strictEqual(freshValue('loadApp'), true, 'fresh project loads app at startup');
+  assert.strictEqual(freshValue('targetRunMain'), true, 'fresh project runs to main');
+  assert.strictEqual(freshValue('simRestoreWatch'), true, 'fresh project restores watch windows');
+  assert.strictEqual(freshValue('targetRestoreBox'), true, 'fresh project restores toolbox');
+  assert.strictEqual(freshValue('targetRestoreFunc'), false, 'fresh project keeps restore functions off');
+  assert.strictEqual(freshValue('targetWarnOutdated'), false, 'fresh project warns about outdated files off');
+  fresh.setCurrentTarget(fresh.getCurrentTargetName());
+  await fresh.saveOptions();
+  const freshOpt = fs.readFileSync(freshProjectPath.replace(/\.uvprojx$/i, '.uvoptx'), 'utf8');
+  assert(freshOpt.includes('<DebugOpt>'), 'minimal .uvoptx contains DebugOpt');
+  assert(/<tRfunc>0<\/tRfunc>/.test(freshOpt), 'minimal .uvoptx keeps target restore functions off');
+  console.log('PASS debug defaults');
+
+  project.addTarget('Target 1', target);
+  project.setCurrentTarget('Target 1');
   await project.saveAll();
   project = await KeilProject.load(projectPath);
-  assert(project.getTargetNames().includes('ReleaseTest'), 'new target should persist');
-  assert.strictEqual(project.getCurrentTargetName(), 'ReleaseTest', 'current target should switch');
+  assert(project.getTargetNames().includes('Target 1'), 'new target should persist');
+  assert.strictEqual(project.getCurrentTargetName(), 'Target 1', 'current target should switch');
   console.log('PASS target add/switch');
 
   const uv4 = await detectUv4Path('');
@@ -86,11 +115,18 @@ async function main() {
         if (/Build target|Error\(s\)|Program Size/.test(line)) console.log('LOG', line);
       },
     });
-    const result = await builder.run('build', 'ReleaseTest');
+    // Regression: a target name with a space must survive the Windows command line.
+    const result = await builder.run('build', 'Target 1');
     assert(result.success, `build should succeed, code=${result.code}\n${result.log}`);
-    assert(result.log.includes("Build target 'ReleaseTest'"), 'build should use selected target');
+    assert(result.log.includes("Build target 'Target 1'"), 'build should use selected target');
     console.log('PASS build', result.code, `${(result.durationMs / 1000).toFixed(1)}s`);
   }
+
+  const { quoteWinArg } = require('../src/keil/builder');
+  assert.strictEqual(quoteWinArg('Target 1'), '"Target 1"', 'spaced argument is quoted');
+  assert.strictEqual(quoteWinArg('C:\\a b\\main.c'), '"C:\\a b\\main.c"', 'spaced path is quoted');
+  assert.strictEqual(quoteWinArg('plain'), 'plain', 'plain argument stays unquoted');
+  console.log('PASS args');
 
   const diag = parseDiagnostics('..\\Users\\main.c(42): error: #20: identifier "x" is undefined', project.projDir);
   assert.strictEqual(diag.length, 1);
@@ -98,11 +134,11 @@ async function main() {
   assert.strictEqual(diag[0].code, '20');
   console.log('PASS diagnostics');
 
-  project.removeTarget('ReleaseTest');
+  project.removeTarget('Target 1');
   project.removeGroup(target, 'TestGroup');
   await project.saveAll();
   project = await KeilProject.load(projectPath);
-  assert(!project.getTargetNames().includes('ReleaseTest'), 'target removal should persist');
+  assert(!project.getTargetNames().includes('Target 1'), 'target removal should persist');
   assert(!project.getGroups(target).some((g) => g.name === 'TestGroup'), 'group removal should persist');
   console.log('PASS cleanup');
 

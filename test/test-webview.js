@@ -5,9 +5,10 @@ const path = require('path');
 const puppeteer = require('puppeteer-core');
 
 const edge = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
-const optionsUrl = 'file:///F:/KeilEx/test/preview-options.html';
-const itemsUrl = 'file:///F:/KeilEx/test/preview-items.html';
-const sidebarUrl = 'file:///F:/KeilEx/test/preview-sidebar.html';
+const repoUrl = `file:///${path.resolve(__dirname, '..').replace(/\\/g, '/')}`;
+const optionsUrl = `${repoUrl}/test/preview-options.html`;
+const itemsUrl = `${repoUrl}/test/preview-items.html`;
+const sidebarUrl = `${repoUrl}/test/preview-sidebar.html`;
 
 async function main() {
   const browser = await puppeteer.launch({
@@ -57,12 +58,24 @@ async function main() {
     assert((await page.$$eval('.path-row', (els) => els.length)) > 0, 'include paths listed');
     await page.click('.path-row .path-open');
     messages = await page.evaluate(() => window.__messages);
-    assert(messages.some((m) => m.type === 'openIncludePath'), 'open include path message');
+    assert(messages.some((m) => m.type === 'browseInclude'), 'include path browse asks for folders');
+    await page.evaluate(() => {
+      window.postMessage({ type: 'includePathsPicked', paths: ['..\\Drivers\\CMSIS\\Include'], field: 'cInclude' }, '*');
+    });
+    const cInclude = await page.$eval('#f_c_cInclude', (el) => el.value);
+    assert(cInclude.includes('Drivers\\CMSIS\\Include'), 'picked folder appended to include paths');
+    messages = await page.evaluate(() => window.__messages);
+    assert(messages.some((m) => m.type === 'dirty' && m.dirty === true), 'include path pick marks dirty');
     await page.$eval('#f_c_cDefine', (el) => {
       el.value = 'A,B,C';
       el.dispatchEvent(new Event('input', { bubbles: true }));
     });
     await page.click('.tab[data-tab="debug"]');
+    assert.strictEqual(await page.$eval('#f_debug_loadApp', (el) => el.checked), true, 'debug load app checked by default');
+    assert.strictEqual(await page.$eval('#f_debug_targetRunMain', (el) => el.checked), true, 'debug target run to main checked');
+    assert.strictEqual(await page.$eval('#f_debug_simRestoreFunc', (el) => el.checked), true, 'debug simulator restore functions checked');
+    assert.strictEqual(await page.$eval('#f_debug_targetRestoreFunc', (el) => el.checked), false, 'debug target restore functions unchecked');
+    assert.strictEqual(await page.$eval('#f_debug_limitRealTime', (el) => el.checked), false, 'debug real-time limit unchecked');
     await page.click('.panel[data-tab="debug"] .btn');
     assert.strictEqual(await page.$eval('.debug-overlay', (el) => el.classList.contains('show')), true, 'debug settings dialog');
     assert.strictEqual(await page.$$eval('.debug-tab', (els) => els.length), 4, 'debug tabs');

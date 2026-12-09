@@ -287,10 +287,11 @@ const FIELDS = [
   f('disabledWarnings', 'linker', G.linkMisc, '禁用警告', 'Disabled warnings', 'text', 'proj', p(P.ldads, 'DisabledWarnings')),
 
   // ----------------------------------------------------------------- Debug
+  // Keil 新建 .uvoptx 时的默认值：启动加载/运行到 main、恢复调试会话窗口默认勾选。
   f('useSim', 'debug', G.debugMode, '使用仿真器', 'Use simulator', 'checkbox', 'opt', p(P.optDebug, 'uSim')),
-  f('useTarget', 'debug', G.debugMode, '使用目标驱动', 'Use target driver', 'checkbox', 'opt', p(P.optDebug, 'uTrg')),
-  f('loadApp', 'debug', G.debugStart, '启动时加载程序', 'Load application at startup', 'checkbox', 'opt', p(P.optDebug, 'sLdApp')),
-  f('runToMain', 'debug', G.debugStart, '运行到 main()', 'Run to main()', 'checkbox', 'opt', p(P.optDebug, 'sGomain')),
+  f('useTarget', 'debug', G.debugMode, '使用目标驱动', 'Use target driver', 'checkbox', 'opt', p(P.optDebug, 'uTrg'), { defaultValue: '1' }),
+  f('loadApp', 'debug', G.debugStart, '启动时加载程序', 'Load application at startup', 'checkbox', 'opt', p(P.optDebug, 'sLdApp'), { defaultValue: '1' }),
+  f('runToMain', 'debug', G.debugStart, '运行到 main()', 'Run to main()', 'checkbox', 'opt', p(P.optDebug, 'sGomain'), { defaultValue: '1' }),
   f('initFile', 'debug', G.debugStart, '初始化文件', 'Initialization file', 'text', 'opt', p(P.optDebug, 'sIfile')),
   f('targetInitFile', 'debug', G.debugStart, '目标初始化文件', 'Target initialization file', 'text', 'opt', p(P.optDebug, 'tIfile')),
   f('driverDll', 'debug', G.debugDriver, '驱动 DLL (pMon)', 'Driver DLL (pMon)', 'text', 'opt', p(P.optDebug, 'pMon')),
@@ -304,22 +305,22 @@ const FIELDS = [
   f('debugProtocol', 'debug', G.debugDesc, '协议', 'Protocol', 'text', 'opt', p(P.optDesc, 'Protocol')),
   f('debugClock', 'debug', G.debugDesc, '调试时钟', 'Debug clock', 'number', 'opt', p(P.optDesc, 'DbgClock')),
   f('limitRealTime', 'debug', G.debugMode, '限制速度为实时', 'Limit speed to real-time', 'checkbox', 'opt', p(P.optDebug, 'sLrtime')),
-  f('simRestoreBreak', 'debug', G.debugStart, '仿真恢复断点', 'Simulator restore breakpoints', 'checkbox', 'opt', p(P.optDebug, 'sRbreak')),
-  f('simRestoreWatch', 'debug', G.debugStart, '仿真恢复监视窗口', 'Simulator restore watch windows', 'checkbox', 'opt', p(P.optDebug, 'sRwatch')),
-  f('simRestoreMem', 'debug', G.debugStart, '仿真恢复内存显示', 'Simulator restore memory display', 'checkbox', 'opt', p(P.optDebug, 'sRmem')),
-  f('simRestoreFunc', 'debug', G.debugStart, '仿真恢复函数窗口', 'Simulator restore functions', 'checkbox', 'opt', p(P.optDebug, 'sRfunc')),
-  f('simRestoreBox', 'debug', G.debugStart, '仿真恢复工具箱', 'Simulator restore toolbox', 'checkbox', 'opt', p(P.optDebug, 'sRbox')),
-  f('simRestoreSys', 'debug', G.debugStart, '仿真恢复系统视图', 'Simulator restore system viewer', 'checkbox', 'opt', p(P.optDebug, 'sRSysVw')),
-  f('targetRestoreBreak', 'debug', G.debugStart, '目标恢复断点', 'Target restore breakpoints', 'checkbox', 'opt', p(P.optDebug, 'tRbreak')),
-  f('targetRestoreWatch', 'debug', G.debugStart, '目标恢复监视窗口', 'Target restore watch windows', 'checkbox', 'opt', p(P.optDebug, 'tRwatch')),
-  f('targetRestoreMem', 'debug', G.debugStart, '目标恢复内存显示', 'Target restore memory display', 'checkbox', 'opt', p(P.optDebug, 'tRmem')),
+  f('simRestoreBreak', 'debug', G.debugStart, '仿真恢复断点', 'Simulator restore breakpoints', 'checkbox', 'opt', p(P.optDebug, 'sRbreak'), { defaultValue: '1' }),
+  f('simRestoreWatch', 'debug', G.debugStart, '仿真恢复监视窗口', 'Simulator restore watch windows', 'checkbox', 'opt', p(P.optDebug, 'sRwatch'), { defaultValue: '1' }),
+  f('simRestoreMem', 'debug', G.debugStart, '仿真恢复内存显示', 'Simulator restore memory display', 'checkbox', 'opt', p(P.optDebug, 'sRmem'), { defaultValue: '1' }),
+  f('simRestoreFunc', 'debug', G.debugStart, '仿真恢复函数窗口', 'Simulator restore functions', 'checkbox', 'opt', p(P.optDebug, 'sRfunc'), { defaultValue: '1' }),
+  f('simRestoreBox', 'debug', G.debugStart, '仿真恢复工具箱', 'Simulator restore toolbox', 'checkbox', 'opt', p(P.optDebug, 'sRbox'), { defaultValue: '1' }),
+  f('simRestoreSys', 'debug', G.debugStart, '仿真恢复系统视图', 'Simulator restore system viewer', 'checkbox', 'opt', p(P.optDebug, 'sRSysVw'), { defaultValue: '1' }),
+  f('targetRestoreBreak', 'debug', G.debugStart, '目标恢复断点', 'Target restore breakpoints', 'checkbox', 'opt', p(P.optDebug, 'tRbreak'), { defaultValue: '1' }),
+  f('targetRestoreWatch', 'debug', G.debugStart, '目标恢复监视窗口', 'Target restore watch windows', 'checkbox', 'opt', p(P.optDebug, 'tRwatch'), { defaultValue: '1' }),
+  f('targetRestoreMem', 'debug', G.debugStart, '目标恢复内存显示', 'Target restore memory display', 'checkbox', 'opt', p(P.optDebug, 'tRmem'), { defaultValue: '1' }),
   f('targetRestoreFunc', 'debug', G.debugStart, '目标恢复函数窗口', 'Target restore functions', 'checkbox', 'opt', p(P.optDebug, 'tRfunc')),
-  f('targetRestoreBox', 'debug', G.debugStart, '目标恢复工具箱', 'Target restore toolbox', 'checkbox', 'opt', p(P.optDebug, 'tRbox')),
-  f('targetRestoreSys', 'debug', G.debugStart, '目标恢复系统视图', 'Target restore system viewer', 'checkbox', 'opt', p(P.optDebug, 'tRSysVw')),
+  f('targetRestoreBox', 'debug', G.debugStart, '目标恢复工具箱', 'Target restore toolbox', 'checkbox', 'opt', p(P.optDebug, 'tRbox'), { defaultValue: '1' }),
+  f('targetRestoreSys', 'debug', G.debugStart, '目标恢复系统视图', 'Target restore system viewer', 'checkbox', 'opt', p(P.optDebug, 'tRSysVw'), { defaultValue: '1' }),
   f('simWarnOutdated', 'debug', G.debugStart, '仿真警告过期可执行文件', 'Simulator warn if outdated', 'checkbox', 'opt', p(P.optDebug, 'bSchkAxf')),
   f('targetWarnOutdated', 'debug', G.debugStart, '目标警告过期可执行文件', 'Target warn if outdated', 'checkbox', 'opt', p(P.optDebug, 'bTchkAxf')),
-  f('targetLoadApp', 'debug', G.debugStart, '目标启动时加载程序', 'Target load application', 'checkbox', 'opt', p(P.optDebug, 'tLdApp')),
-  f('targetRunMain', 'debug', G.debugStart, '目标运行到 main()', 'Target run to main()', 'checkbox', 'opt', p(P.optDebug, 'tGomain')),
+  f('targetLoadApp', 'debug', G.debugStart, '目标启动时加载程序', 'Target load application', 'checkbox', 'opt', p(P.optDebug, 'tLdApp'), { defaultValue: '1' }),
+  f('targetRunMain', 'debug', G.debugStart, '目标运行到 main()', 'Target run to main()', 'checkbox', 'opt', p(P.optDebug, 'tGomain'), { defaultValue: '1' }),
 
   // ----------------------------------------------------------------- Utilities
   f('utilUseTargetDll', 'utilities', G.utilFlash, '使用目标驱动进行 Flash 编程', 'Use target driver', 'checkbox', 'proj', p(P.utilityFlash, 'UseTargetDll')),
@@ -365,13 +366,18 @@ function localizeLabel(label, language) {
   return language === 'en' ? label.en : label.zh;
 }
 
+function fallbackFor(field) {
+  if (field.defaultValue != null) return field.defaultValue;
+  return field.type === 'checkbox' ? '0' : '';
+}
+
 function getOptionsData(project, targetName, language) {
   const fields = FIELDS.map((field) => {
     let value = '';
     if (field.source === 'raw') {
       value = project.getRawTargetOption(targetName);
     } else {
-      const raw = project.getOptionValue(targetName, field.source, field.path, field.type === 'checkbox' ? '0' : '');
+      const raw = project.getOptionValue(targetName, field.source, field.path, fallbackFor(field));
       value = fieldValue(field, raw);
     }
     return {
@@ -418,7 +424,7 @@ async function applyOptions(project, targetName, values) {
       }
       continue;
     }
-    const currentRaw = project.getOptionValue(targetName, field.source, field.path, field.type === 'checkbox' ? '0' : '');
+    const currentRaw = project.getOptionValue(targetName, field.source, field.path, fallbackFor(field));
     const current = fieldValue(field, currentRaw);
     if (normalizeForCompare(current) === normalizeForCompare(next)) continue;
     if (field.type === 'checkbox') {

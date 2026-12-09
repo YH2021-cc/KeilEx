@@ -208,7 +208,7 @@ Device 页**只读取当前工程**：切换工程时自动显示该工程的器
 - Read-Only / Read-Write Position Independent
 - Thumb Mode
 - One ELF Section per Function
-- Include Paths
+- Include Paths：`…` 选择文件夹并加入（与 Keil 一致，写成工程相对路径，可多选）
 - Misc Controls
 - Compiler control string
 
@@ -225,7 +225,7 @@ Device 页**只读取当前工程**：切换工程时自动显示该工程的器
 - Thumb Mode
 - No Auto Includes
 - No Warnings
-- Include Paths
+- Include Paths：`…` 选择文件夹并加入（与 Keil 一致，可多选）
 - Misc Controls
 - Assembler control string
 
@@ -263,6 +263,8 @@ Device 页**只读取当前工程**：切换工程时自动显示该工程的器
 - 调试器设置弹窗：调试 / 跟踪 / Flash 下载 / 器件包
 
 调试设置中的适配器属性会随 Debug 页当前选择的调试器变化，不再固定为 ST-Link。
+
+没有 `.uvoptx` 的工程（从未在 Keil 中打开或编译过）也会按 Keil 默认状态显示：使用目标驱动、启动时加载程序、运行到 `main()`、恢复调试窗口默认勾选；切换目标生成最小 `.uvoptx` 时会一并写入这些默认值。
 
 ### Utilities
 
@@ -363,6 +365,8 @@ KeilEx 会尝试自动检测：
 - **自动打开工程目录**：可设置打开 `.uvprojx` 时自动切换 VS Code 工作区。
 - **构建前冲突检查**：魔法棒或项目项有未保存修改时，构建、下载、切换目标会先提示处理。
 - **Keil 进程检测**：按 `keilStudio.keilPollSeconds` 轮询 `UV4.exe`，在状态栏显示在线状态。
+- **命令行构建**：按 Windows 规则给每个参数加引号，目标名含空格（如 `Target 1`）也能正确构建；`UV4.exe` 若勾选了“以管理员身份运行”，会自动改用 Shell 方式启动（首次可能出现 UAC 提示）。
+- **IntelliSense 同步**：兼容带 BOM / 注释的 `c_cpp_properties.json`；文件损坏时先备份为 `.keilex.bak` 再重建，不会中断同步。
 
 ---
 
@@ -371,7 +375,7 @@ KeilEx 会尝试自动检测：
 ### 从 VSIX
 
 ```powershell
-code --install-extension keil-studio-0.5.23.vsix --force
+code --install-extension keil-studio-0.5.24.vsix --force
 ```
 
 或在 VS Code 中：
@@ -460,7 +464,7 @@ npm run package
 输出：
 
 ```text
-keil-studio-0.5.23.vsix
+keil-studio-0.5.24.vsix
 ```
 
 目录：

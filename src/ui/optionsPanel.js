@@ -200,14 +200,25 @@ class OptionsPanel {
       return;
     }
     if (msg.type === 'browseInclude') {
+      const project = this.controller.getProject();
+      if (!project) return;
       const uris = await vscode.window.showOpenDialog({
-        canSelectMany: false,
+        canSelectMany: true,
         canSelectFiles: false,
         canSelectFolders: true,
-        title: this.language === 'en' ? 'Select include folder' : '选择包含路径文件夹',
+        openLabel: this.language === 'en' ? 'Add to Include Paths' : '添加到 Include Paths',
+        title: this.language === 'en'
+          ? 'Select folders to add to Keil Include Paths'
+          : '选择要加入 Keil Include Paths 的文件夹',
       });
-      if (uris && uris[0]) {
-        this.panel.webview.postMessage({ type: 'includePathPicked', path: uris[0].fsPath, insert: !!msg.insert });
+      if (uris && uris.length) {
+        const paths = uris.map((uri) => this.toKeilPath(project, uri.fsPath));
+        this.panel.webview.postMessage({
+          type: 'includePathsPicked',
+          paths,
+          field: msg.field === 'aInclude' ? 'aInclude' : 'cInclude',
+          insert: !!msg.insert,
+        });
       }
       return;
     }
@@ -324,6 +335,15 @@ class OptionsPanel {
         });
       }
     }
+  }
+
+  /** Convert an absolute folder path to the relative, backslash form Keil writes in .uvprojx. */
+  toKeilPath(project, absPath) {
+    const folder = path.resolve(absPath);
+    const rel = path.relative(project.projDir, folder);
+    if (!rel) return '.';
+    const value = path.isAbsolute(rel) ? folder : rel;
+    return String(value).replace(/\//g, '\\');
   }
 
   dispose() {

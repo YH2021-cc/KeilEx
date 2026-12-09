@@ -793,6 +793,9 @@ class Controller {
         if (notify) this.showError(result.error);
         return result;
       }
+      if (result && result.warning) {
+        this.output.appendLine(`[KeilEx] IntelliSense：${result.warning}`);
+      }
       if (result && result.configName) {
         await new Promise((resolve) => setTimeout(resolve, 600));
         let selected = false;

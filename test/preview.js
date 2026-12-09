@@ -9,7 +9,8 @@ const { readDriverSetup } = require('../src/keil/driverSetup');
 const { optionsHtml, itemsHtml, sidebarHtml } = require('../src/ui/webviewHtml');
 
 (async () => {
-  const project = await KeilProject.load('F:/KeilEx/test-project/Projects/MDK-ARM/atk_f103.uvprojx');
+  const repo = path.resolve(__dirname, '..');
+  const project = await KeilProject.load(path.join(repo, 'test-project', 'Projects', 'MDK-ARM', 'atk_f103.uvprojx'));
   const target = project.getCurrentTargetName();
   const lang = 'zh';
   const sync = { keilRunning: true, uv4Path: 'F:/KEIL/UV4/UV4.exe', lastWrite: '20:31:04', hasOpt: true };
@@ -23,10 +24,11 @@ const { optionsHtml, itemsHtml, sidebarHtml } = require('../src/ui/webviewHtml')
     debuggers: detectDebuggers('F:/KEIL/UV4/UV4.exe'),
     projectDir: project.projDir,
     driverSetup: readDriverSetup(project, target),
+    scatterFiles: [],
   };
   fs.writeFileSync(
     path.join(__dirname, 'preview-options.html'),
-    optionsHtml({ extensionPath: 'F:/KeilEx', nonce: 'preview', cspSource: "'self'", data: optionsData }),
+    optionsHtml({ extensionPath: repo, nonce: 'preview', cspSource: "'self'", data: optionsData }),
     'utf8',
   );
 
@@ -45,7 +47,7 @@ const { optionsHtml, itemsHtml, sidebarHtml } = require('../src/ui/webviewHtml')
   };
   fs.writeFileSync(
     path.join(__dirname, 'preview-items.html'),
-    itemsHtml({ extensionPath: 'F:/KeilEx', nonce: 'preview', cspSource: "'self'", data: itemsData }),
+    itemsHtml({ extensionPath: repo, nonce: 'preview', cspSource: "'self'", data: itemsData }),
     'utf8',
   );
 
@@ -89,7 +91,7 @@ const { optionsHtml, itemsHtml, sidebarHtml } = require('../src/ui/webviewHtml')
   };
   fs.writeFileSync(
     path.join(__dirname, 'preview-sidebar.html'),
-    sidebarHtml({ extensionPath: 'F:/KeilEx', nonce: 'preview', cspSource: "'self'", data: sidebarData }),
+    sidebarHtml({ extensionPath: repo, nonce: 'preview', cspSource: "'self'", data: sidebarData }),
     'utf8',
   );
   console.log('previews written');

@@ -82,26 +82,62 @@ function psQuote(value) {
   return `'${String(value == null ? '' : value).replace(/'/g, "''")}'`;
 }
 
-function buildPowerShellScript(exe, args, cwd, options = {}) {
+/**
+ * Quote one argument the way Windows command lines expect it.
+ * Start-Process -ArgumentList with an array joins items with single spaces and drops
+ * their quotes, which corrupts target names such as "Target 1". We build one command
+ * line ourselves instead.
+ */
+function quoteWinArg(value) {
+  const text = String(value == null ? '' : value);
+  if (text && !/[\s"]/.test(text)) return text;
+  let out = '"';
+  let backslashes = 0;
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if (ch === '\\') {
+      backslashes += 1;
+      continue;
+    }
+    if (ch === '"') {
+      out += '\\'.repeat(backslashes * 2 + 1) + '"';
+    } else {
+      out += '\\'.repeat(backslashes) + ch;
+    }
+    backslashes = 0;
+  }
+  out += '\\'.repeat(backslashes * 2) + '"';
+  return out;
+}
+
+function formatWindowsArgs(args) {
+  return (args || []).map(quoteWinArg).join(' ');
+}
+
+// UV4.exe may be flagged "Run this program as administrator" (AppCompat layer RUNASADMIN).
+// CreateProcess then fails with ERROR_ELEVATION_REQUIRED (reported by Node as EACCES), and
+// only ShellExecute (Start-Process) can launch it. Remember that per executable.
+const elevationRequired = new Set();
+
+function buildPowerShellScript(exe, argLine, cwd, options = {}) {
   const lines = ['$ErrorActionPreference = "Stop"'];
-  const argList = `@(${args.map(psQuote).join(',')})`;
   if (options.wait) {
     if (options.pidFile) {
       lines.push(
-        `$p = Start-Process -FilePath ${psQuote(exe)} -ArgumentList ${argList} -WorkingDirectory ${psQuote(cwd)} -PassThru -WindowStyle Hidden`,
+        `$p = Start-Process -FilePath ${psQuote(exe)} -ArgumentList ${psQuote(argLine)} -WorkingDirectory ${psQuote(cwd)} -PassThru -WindowStyle Hidden`,
       );
       lines.push(`Set-Content -LiteralPath ${psQuote(options.pidFile)} -Value $p.Id -Encoding ASCII`);
       lines.push('$p.WaitForExit()');
       lines.push('exit $p.ExitCode');
     } else {
       lines.push(
-        `$p = Start-Process -FilePath ${psQuote(exe)} -ArgumentList ${argList} -WorkingDirectory ${psQuote(cwd)} -PassThru -Wait -WindowStyle Hidden`,
+        `$p = Start-Process -FilePath ${psQuote(exe)} -ArgumentList ${psQuote(argLine)} -WorkingDirectory ${psQuote(cwd)} -PassThru -Wait -WindowStyle Hidden`,
       );
       lines.push('exit $p.ExitCode');
     }
   } else {
     lines.push(
-      `Start-Process -FilePath ${psQuote(exe)} -ArgumentList ${argList} -WorkingDirectory ${psQuote(cwd)} -WindowStyle Normal`,
+      `Start-Process -FilePath ${psQuote(exe)} -ArgumentList ${psQuote(argLine)} -WorkingDirectory ${psQuote(cwd)} -WindowStyle Normal`,
     );
     lines.push('exit 0');
   }
@@ -114,10 +150,14 @@ function runPowerShell(script, options = {}) {
     const child = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded], {
       windowsHide: true,
       cwd: options.cwd || undefined,
-      stdio: 'ignore',
+      stdio: ['ignore', 'pipe', 'pipe'],
     });
+    let stdout = '';
+    let stderr = '';
+    if (child.stdout) child.stdout.on('data', (chunk) => { stdout += chunk; });
+    if (child.stderr) child.stderr.on('data', (chunk) => { stderr += chunk; });
     child.on('error', reject);
-    child.on('close', (code) => resolve({ code: code == null ? -1 : code, child }));
+    child.on('close', (code) => resolve({ code: code == null ? -1 : code, child, stdout, stderr }));
   });
 }
 
@@ -295,8 +335,10 @@ class KeilBuilder {
         for (const line of logText.split(/\r?\n/)) {
           if (line !== '') this.onLine(line);
         }
+      } else if (code === 41) {
+        this.onLine('[KeilEx] UV4 返回 41：无法创建构建日志。请确认临时目录和工程路径可写，且路径没有过长或被占用。');
       } else {
-        this.onLine('[KeilEx] 没有读到构建日志。请检查 UV4 是否能正常启动，或 Keil 是否正忙。');
+        this.onLine(`[KeilEx] 没有读到构建日志（退出码 ${code}）。请检查 UV4 是否能正常启动，或 Keil 是否正忙。`);
       }
       const diagnostics = parseDiagnostics(logText, this.project.projDir);
       const summary = parseBuildSummary(logText);
@@ -344,19 +386,33 @@ class KeilBuilder {
   }
 
   async _execute(args) {
-    const direct = await tryDirectSpawn(this.uv4Path, args, this.project.projDir);
-    if (direct.ok) {
-      this.child = direct.child;
-      this.lastLaunch = 'direct';
-      return { code: direct.code, usedPowerShell: false };
+    const key = String(this.uv4Path).toLowerCase();
+    if (!elevationRequired.has(key)) {
+      const direct = await tryDirectSpawn(this.uv4Path, args, this.project.projDir);
+      if (direct.ok) {
+        this.child = direct.child;
+        this.lastLaunch = 'direct';
+        return { code: direct.code, usedPowerShell: false };
+      }
+      const reason = direct.error && direct.error.code ? direct.error.code : 'unknown';
+      if (reason === 'EACCES') {
+        // "Run as administrator" compatibility flag: CreateProcess is denied, ShellExecute works.
+        elevationRequired.add(key);
+        this.onLine('[KeilEx] UV4.exe 被设置为“以管理员身份运行”，改用 ShellExecute 启动；如出现 UAC 提示请允许一次。');
+      } else {
+        this.onLine(`[KeilEx] 直接启动 UV4 失败（${reason}），改用 PowerShell Start-Process。`);
+      }
     }
-    const reason = direct.error && direct.error.code ? direct.error.code : 'unknown';
-    this.onLine(`[KeilEx] 直接启动 UV4 失败（${reason}），改用 PowerShell Start-Process。`);
     const pidFile = path.join(os.tmpdir(), `keil-studio-${process.pid}-${Date.now()}.pid`);
     this.pidFile = pidFile;
-    const script = buildPowerShellScript(this.uv4Path, args, this.project.projDir, { wait: true, pidFile });
+    const argLine = formatWindowsArgs(args);
+    const script = buildPowerShellScript(this.uv4Path, argLine, this.project.projDir, { wait: true, pidFile });
     this.lastLaunch = 'powershell';
     const result = await runPowerShell(script, { cwd: this.project.projDir });
+    if (result.code !== 0 && result.stderr && result.stderr.trim()) {
+      const text = result.stderr.trim().split(/\r?\n/).slice(-3).join(' ');
+      this.onLine(`[KeilEx] PowerShell：${text}`);
+    }
     return { code: result.code, usedPowerShell: true };
   }
 
@@ -392,4 +448,6 @@ module.exports = {
   parseDiagnostics,
   parseBuildSummary,
   fileExists,
+  quoteWinArg,
+  formatWindowsArgs,
 };

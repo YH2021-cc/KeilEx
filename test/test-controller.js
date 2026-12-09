@@ -37,6 +37,17 @@ async function main() {
   const controller = new Controller(context);
   await controller.start();
   assert(controller.project, 'project loaded');
+  const includeFolder = path.join(path.dirname(projectPath), '..', 'Drivers', 'CMSIS', 'Include');
+  assert.strictEqual(
+    OptionsPanel.prototype.toKeilPath.call({}, controller.project, includeFolder),
+    '..\\Drivers\\CMSIS\\Include',
+    'include folder converted to Keil relative path',
+  );
+  assert.strictEqual(
+    OptionsPanel.prototype.toKeilPath.call({}, controller.project, path.dirname(projectPath)),
+    '.',
+    'project folder itself becomes .',
+  );
   assert.strictEqual(controller.project.getCurrentTargetName(), 'Template');
   assert(controller.sidebar, 'sidebar provider');
   assert(mock.__state.webviewViews.length === 1, 'one webview view');

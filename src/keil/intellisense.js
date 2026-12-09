@@ -37,7 +37,9 @@ function stripJsonc(text) {
 
 function readConfig(file) {
   if (!fs.existsSync(file)) return null;
-  const text = fs.readFileSync(file, 'utf8');
+  // VS Code often saves files with a UTF-8 BOM; JSON.parse rejects it.
+  const text = fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '');
+  if (!text.trim()) return null;
   try {
     return JSON.parse(text);
   } catch {
@@ -158,14 +160,25 @@ async function syncKeilIntelliSense(project, targetName, workspaceRoot, options 
     /* best effort cleanup */
   }
   let config = null;
+  let warning = '';
   try {
     config = readConfig(configPath);
-  } catch {
-    return { path: configPath, error: '无法解析现有 c_cpp_properties.json' };
+  } catch (err) {
+    // Never block include-path sync on a broken user file: keep a backup and rebuild it.
+    warning = `无法解析现有 c_cpp_properties.json（${err && err.message ? err.message : err}），已备份并重建`;
+    try {
+      if (fs.existsSync(configPath)) fs.copyFileSync(configPath, `${configPath}.keilex.bak`);
+    } catch {
+      /* best effort backup */
+    }
+    config = null;
   }
   if (!config || !Array.isArray(config.configurations)) {
     config = { configurations: [], version: 4 };
   }
+  config.configurations = config.configurations.filter((item) => {
+    return item && typeof item === 'object';
+  });
   config.configurations = config.configurations.filter((item) => {
     return !item || item.name !== 'KeilEx' || configName === 'KeilEx';
   });
@@ -202,11 +215,11 @@ async function syncKeilIntelliSense(project, targetName, workspaceRoot, options 
     }
   }
   if (old === text) {
-    return { path: configPath, changed: false, includePath, defines, configName, removed };
+    return { path: configPath, changed: false, includePath, defines, configName, removed, warning };
   }
   await fs.promises.mkdir(path.dirname(configPath), { recursive: true });
   await fs.promises.writeFile(configPath, text, 'utf8');
-  return { path: configPath, changed: true, includePath, defines, configName, removed };
+  return { path: configPath, changed: true, includePath, defines, configName, removed, warning };
 }
 
 module.exports = { syncKeilIntelliSense };

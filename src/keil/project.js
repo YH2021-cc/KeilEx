@@ -21,6 +21,44 @@ const {
   writeXmlFile,
 } = require('./xml');
 
+// Keil 新建/补全 .uvoptx 时 TargetOption → DebugOpt 的默认值。
+// 与 Keil uVision 实际生成的工程一致：加载程序、运行到 main、恢复调试窗口默认勾选。
+const DEFAULT_DEBUG_OPT = [
+  ['uSim', '0'],
+  ['uTrg', '1'],
+  ['sLdApp', '1'],
+  ['sGomain', '1'],
+  ['sRbreak', '1'],
+  ['sRwatch', '1'],
+  ['sRmem', '1'],
+  ['sRfunc', '1'],
+  ['sRbox', '1'],
+  ['tLdApp', '1'],
+  ['tGomain', '1'],
+  ['tRbreak', '1'],
+  ['tRwatch', '1'],
+  ['tRmem', '1'],
+  ['tRfunc', '0'],
+  ['tRbox', '1'],
+  ['sRSysVw', '1'],
+  ['tRSysVw', '1'],
+  ['sRunDeb', '0'],
+  ['sLrtime', '0'],
+  ['bEvRecOn', '1'],
+  ['bSchkAxf', '0'],
+  ['bTchkAxf', '0'],
+];
+
+function defaultDebugOptXml() {
+  return `<DebugOpt>${DEFAULT_DEBUG_OPT.map(([tag, value]) => `<${tag}>${value}</${tag}>`).join('')}</DebugOpt>`;
+}
+
+function writeDefaultDebugOpt(targetOption) {
+  if (!targetOption || child(targetOption, 'DebugOpt')) return;
+  const debugOpt = ensureChild(targetOption, 'DebugOpt');
+  for (const [tag, value] of DEFAULT_DEBUG_OPT) setText(debugOpt, tag, value);
+}
+
 const FILE_TYPE_BY_EXT = {
   '.c': '1',
   '.s': '2',
@@ -206,7 +244,7 @@ class KeilProject {
     const targetXml = this._targets
       .map((target, index) => {
         const current = index === 0 ? 1 : 0;
-        return `<Target><TargetName>${escapeXml(target.name)}</TargetName><ToolsetNumber>0x4</ToolsetNumber><ToolsetName>ARM-ADS</ToolsetName><TargetOption><CLKADS>12000000</CLKADS><OPTFL><IsCurrentTarget>${current}</IsCurrentTarget></OPTFL></TargetOption></Target>`;
+        return `<Target><TargetName>${escapeXml(target.name)}</TargetName><ToolsetNumber>0x4</ToolsetNumber><ToolsetName>ARM-ADS</ToolsetName><TargetOption><CLKADS>12000000</CLKADS><OPTFL><IsCurrentTarget>${current}</IsCurrentTarget></OPTFL>${defaultDebugOptXml()}</TargetOption></Target>`;
       })
       .join('');
     const xml = `<?xml version="1.0" encoding="UTF-8" standalone="no" ?>\n<ProjectOpt xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="project_optx.xsd"><SchemaVersion>1.0</SchemaVersion><Header>${header}</Header><Extensions><cExt>*.c</cExt><aExt>*.s*; *.src; *.a*</aExt><oExt>*.obj; *.o</oExt><lExt>*.lib</lExt><tExt>*.txt; *.h; *.inc; *.md</tExt><pExt>*.plm</pExt><CppX>*.cpp</CppX><nMigrate>0</nMigrate></Extensions><DaveTm><dwLowDateTime>0</dwLowDateTime><dwHighDateTime>0</dwHighDateTime></DaveTm>${targetXml}</ProjectOpt>`;
@@ -233,6 +271,7 @@ class KeilProject {
         const to = ensureChild(optTarget, 'TargetOption');
         const optfl = ensureChild(to, 'OPTFL');
         setText(optfl, 'IsCurrentTarget', '0');
+        writeDefaultDebugOpt(to);
       }
       const targetOption = ensureChild(optTarget, 'TargetOption');
       const optfl = ensureChild(targetOption, 'OPTFL');

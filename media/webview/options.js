@@ -719,6 +719,10 @@
     includeRow.appendChild(v3Input('aInclude'));
     const browse = h('button', 'icon-btn', '…');
     browse.type = 'button';
+    browse.title = label('browseInclude', '选择文件夹并加入 Include Paths');
+    browse.addEventListener('click', function () {
+      api.postMessage({ type: 'browseInclude', insert: false, field: 'aInclude' });
+    });
     includeRow.appendChild(browse);
     path.appendChild(includeRow);
     const miscRow = h('div', 'path-row');
@@ -864,8 +868,46 @@
   }
 
   function syncIncludePaths() {
-    state.values.cInclude = state.includePaths.join(';');
-    markDirty();
+    setValue('cInclude', state.includePaths.join(';'));
+  }
+
+  function appendIncludePaths(paths, insert, fieldId) {
+    const target = fieldId === 'aInclude' ? 'aInclude' : 'cInclude';
+    const clean = (paths || []).map(function (p) { return String(p == null ? '' : p).trim(); }).filter(Boolean);
+    if (!clean.length) return;
+    const keyOf = function (p) { return String(p).replace(/\//g, '\\').toLowerCase(); };
+    const current = target === 'cInclude'
+      ? state.includePaths.slice()
+      : String(valueOf('aInclude') || '').split(';').map(function (s) { return s.trim(); }).filter(Boolean);
+    const seen = {};
+    current.forEach(function (p) { seen[keyOf(p)] = true; });
+    const added = clean.filter(function (p) {
+      const key = keyOf(p);
+      if (seen[key]) return false;
+      seen[key] = true;
+      return true;
+    });
+    if (!added.length) {
+      showToast(label('includePathExists', '该文件夹已在 Include Paths 中'));
+      return;
+    }
+    let next;
+    if (insert && target === 'cInclude') {
+      const at = Math.max(0, Math.min(state.selectedPath + 1, current.length));
+      next = current.slice(0, at).concat(added, current.slice(at));
+      state.selectedPath = at + added.length - 1;
+    } else {
+      next = current.concat(added);
+      if (target === 'cInclude') state.selectedPath = next.length - 1;
+    }
+    if (target === 'cInclude') {
+      state.includePaths = next;
+      setValue('cInclude', next.join(';'));
+      refreshPathList();
+    } else {
+      setValue('aInclude', next.join(';'));
+    }
+    showToast(label('includeAdded', '已加入 Include Paths：') + added.length);
   }
 
   function buildPathEditor() {
@@ -962,9 +1004,9 @@
     includeCtl.appendChild(v3Input('cInclude'));
     const browse = h('button', 'icon-btn path-open', '…');
     browse.type = 'button';
+    browse.title = label('browseInclude', '选择文件夹并加入 Include Paths');
     browse.addEventListener('click', function () {
-      const first = String(valueOf('cInclude') || '').split(';').filter(Boolean)[0] || '';
-      api.postMessage({ type: 'openIncludePath', path: first });
+      api.postMessage({ type: 'browseInclude', insert: false });
     });
     includeCtl.appendChild(browse);
     includeRow.appendChild(includeCtl);
@@ -1706,15 +1748,10 @@
         const includeField = msg.data.fields && msg.data.fields.find(function (f) { return f.id === 'cInclude'; });
         if (includeField) state.includePaths = String(includeField.value || '').split(';').filter(Boolean);
       }
+    } else if (msg.type === 'includePathsPicked') {
+      appendIncludePaths(msg.paths || [], !!msg.insert, msg.field);
     } else if (msg.type === 'includePathPicked') {
-      const p = msg.path;
-      if (p) {
-        if (msg.insert) state.includePaths.splice(state.selectedPath + 1, 0, p);
-        else state.includePaths.push(p);
-        state.selectedPath = msg.insert ? state.selectedPath + 1 : state.includePaths.length - 1;
-        syncIncludePaths();
-        refreshPathList();
-      }
+      appendIncludePaths([msg.path], !!msg.insert, msg.field);
     } else if (msg.type === 'folderPicked') {
       const p = String(msg.path || '');
       if (msg.kind === 'listing') {
